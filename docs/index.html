@@ -118,7 +118,7 @@ button:disabled{opacity:.55;cursor:default}
 </nav>
 <main>
 <header>
-  <div><div class="brand"><span class="mark" aria-hidden="true">+</span> CareBox</div><h1>Reminder dashboard</h1><p id="device" role="status">Connecting to the box…</p></div>
+  <div><div class="brand"><span class="mark" aria-hidden="true">+</span> CareBox</div><h1 id="page-title">Reminder Dashboard</h1><p id="device" role="status">Connecting to the box…</p></div>
   <div class="actions"><button id="sync" class="secondary" disabled>Sync device clock</button><button id="logout" class="secondary">Sign out</button></div>
 </header>
 <p id="clock-feedback" class="feedback" role="status"></p>
@@ -155,14 +155,12 @@ button:disabled{opacity:.55;cursor:default}
   </div>
 </section>
 <section id="cards" aria-label="Medicine compartments" hidden></section>
-<section class="panel" id="activity" hidden>
-  <h2>Activity log</h2>
+<section class="panel" id="activity" aria-labelledby="page-title" hidden>
   <ol id="activity-list"><li>No events yet.</li></ol>
 </section>
 <template id="compartment">
   <article>
     <div class="controls">
-      <h2></h2>
       <label class="toggle"><input type="checkbox" class="enable" disabled> Enable compartment</label>
     </div>
     <p class="enable-feedback" role="status"></p>
@@ -222,7 +220,11 @@ const sectionLinks = [...document.querySelectorAll('nav a')];
 
 function showSection() {
   const current = sectionLinks.find(link => link.hash === location.hash) ?? sectionLinks[0];
-  overview.hidden = current.hash !== '#overview';
+  const isOverview = current.hash === '#overview';
+  document.querySelector('#page-title').textContent =
+    isOverview ? 'Reminder Dashboard' : current.getAttribute('aria-label');
+  document.querySelector('#logout').hidden = !isOverview;
+  overview.hidden = !isOverview;
   cardContainer.hidden = !current.hash.startsWith('#compartment-');
   activityPanel.hidden = current.hash !== '#activity';
   for (const card of cards) {
@@ -351,7 +353,7 @@ async function save(card, remove) {
 function addCompartment(index) {
   const view = document.querySelector('#compartment').content.firstElementChild.cloneNode(true);
   view.id = 'compartment-' + (index + 1);
-  view.querySelector('h2').textContent = 'Compartment ' + (index + 1);
+  view.setAttribute('aria-labelledby', 'page-title');
   const form = view.querySelector('form');
   const days = weekdays.map(name => {
     const label = document.createElement('label');
