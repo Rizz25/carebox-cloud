@@ -14,7 +14,7 @@ body:has(#login-panel:not([hidden])){display:flex;flex-direction:column;min-heig
 .shell{max-width:1120px;margin:auto;background:var(--paper);border:1px solid #d2c9ba;border-radius:28px;min-height:600px}
 .brand{display:flex;gap:9px;align-items:center;font-size:18px;font-weight:750;letter-spacing:-.04em;margin-bottom:13px}
 .mark{display:grid;place-items:center;width:30px;height:30px;border-radius:10px;background:#f3c6df;color:#28212b;font-size:22px;line-height:1}
-nav{position:fixed;z-index:5;inset-inline:12px;bottom:calc(12px + env(safe-area-inset-bottom));width:auto;max-width:460px;margin-inline:auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;padding:7px;border:1px solid #504454;border-radius:24px;background:#242029;box-shadow:0 10px 35px #24202940}
+nav{position:fixed;z-index:5;inset-inline:12px;bottom:calc(12px + env(safe-area-inset-bottom));width:auto;max-width:460px;margin-inline:auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:7px;border:1px solid #504454;border-radius:24px;background:#242029;box-shadow:0 10px 35px #24202940}
 nav a{display:grid;justify-items:center;align-content:center;gap:3px;min-height:54px;padding:4px 1px;color:#eee4ed;text-decoration:none;border-radius:16px;font-size:.8rem;font-weight:650;white-space:nowrap}
 nav a:hover,nav a:focus-visible{background:#443546}
 nav a[aria-current="page"]{color:#ffd9ed;background:#39303e}
@@ -76,6 +76,25 @@ button:disabled{opacity:.55;cursor:default}
 #activity{margin-top:0}
 #activity-list{padding-left:20px}
 #activity-list li{padding:5px}
+.overview-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:13px 0 16px}
+.overview-summary > div{padding:12px;border-radius:13px;background:#e4e9d3}
+.overview-summary > div:nth-child(2){background:#f2c6df}
+.overview-summary > div:nth-child(3){background:#cbd8ef}
+.overview-summary dt{font-size:.83rem;font-weight:650}
+.overview-summary dd{margin:0;font-size:1.6rem;font-weight:750;font-variant-numeric:tabular-nums}
+.overview-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.overview-box{display:grid;gap:6px;align-content:start;color:var(--ink);text-decoration:none;overflow-wrap:anywhere}
+.overview-box:hover{border-color:#794061}
+.overview-box[data-state="due"]{background:#f0aaae}
+.overview-box[data-state="soon"]{background:#f5de93}
+.overview-box[data-state="disabled"]{background:#e7e1df}
+.overview-box h3{display:flex;justify-content:space-between;gap:6px}
+.overview-details,.overview-lid{font-size:.86rem;color:#43394a}
+.overview-state{font-weight:680}
+.overview-recent{margin-top:14px}
+.overview-recent a{color:var(--ink);font-weight:650}
+@media(max-width:620px){.overview-grid{grid-template-columns:1fr}.overview-box{padding:13px 15px}}
+@media(max-width:370px){nav a{font-size:.73rem}.overview-summary > div{padding:8px}}
 </style>
 <section class="panel" id="login-panel">
   <h1>CareBox</h1>
@@ -91,18 +110,51 @@ button:disabled{opacity:.55;cursor:default}
 </section>
 <div class="shell" hidden>
 <nav aria-label="Dashboard sections">
-  <a href="#compartment-1" aria-label="Compartment 1" aria-current="page"><span class="nav-icon" aria-hidden="true">1</span>Box 1</a>
+  <a href="#overview" aria-current="page"><span class="nav-icon" aria-hidden="true">⌂</span>Overview</a>
+  <a href="#compartment-1" aria-label="Compartment 1"><span class="nav-icon" aria-hidden="true">1</span>Box 1</a>
   <a href="#compartment-2" aria-label="Compartment 2"><span class="nav-icon" aria-hidden="true">2</span>Box 2</a>
   <a href="#compartment-3" aria-label="Compartment 3"><span class="nav-icon" aria-hidden="true">3</span>Box 3</a>
   <a href="#activity" aria-label="Activity log"><span class="nav-icon" aria-hidden="true">≡</span>Activity</a>
 </nav>
 <main>
-<header id="overview">
+<header>
   <div><div class="brand"><span class="mark" aria-hidden="true">+</span> CareBox</div><h1>Reminder dashboard</h1><p id="device" role="status">Connecting to the box…</p></div>
   <div class="actions"><button id="sync" class="secondary" disabled>Sync device clock</button><button id="logout" class="secondary">Sign out</button></div>
 </header>
 <p id="clock-feedback" class="feedback" role="status"></p>
-<section id="cards" aria-label="Medicine compartments"></section>
+<section id="overview" aria-labelledby="overview-title">
+  <h2 id="overview-title">All compartments</h2>
+  <dl class="overview-summary">
+    <div><dt>Enabled</dt><dd data-summary="enabled">—</dd></div>
+    <div><dt>Due now</dt><dd data-summary="due">—</dd></div>
+    <div><dt>Lids open</dt><dd data-summary="open">—</dd></div>
+  </dl>
+  <div class="overview-grid">
+    <a class="panel overview-box" href="#compartment-1">
+      <h3>Compartment 1<span aria-hidden="true">↗</span></h3>
+      <p class="overview-state">Waiting for device</p>
+      <p class="overview-details" hidden></p>
+      <p class="overview-lid" hidden></p>
+    </a>
+    <a class="panel overview-box" href="#compartment-2">
+      <h3>Compartment 2<span aria-hidden="true">↗</span></h3>
+      <p class="overview-state">Waiting for device</p>
+      <p class="overview-details" hidden></p>
+      <p class="overview-lid" hidden></p>
+    </a>
+    <a class="panel overview-box" href="#compartment-3">
+      <h3>Compartment 3<span aria-hidden="true">↗</span></h3>
+      <p class="overview-state">Waiting for device</p>
+      <p class="overview-details" hidden></p>
+      <p class="overview-lid" hidden></p>
+    </a>
+  </div>
+  <div class="panel overview-recent">
+    <div class="controls"><h3>Latest activity</h3><a href="#activity">View log</a></div>
+    <p id="overview-latest">No events yet.</p>
+  </div>
+</section>
+<section id="cards" aria-label="Medicine compartments" hidden></section>
 <section class="panel" id="activity" hidden>
   <h2>Activity log</h2>
   <ol id="activity-list"><li>No events yet.</li></ol>
@@ -161,13 +213,18 @@ for (const gesture of ['gesturestart', 'gesturechange']) {
 }
 const cardContainer = document.querySelector('#cards');
 const activityPanel = document.querySelector('#activity');
+const overview = document.querySelector('#overview');
+const overviewCards = [...overview.querySelectorAll('.overview-box')];
+const summary = Object.fromEntries([...overview.querySelectorAll('[data-summary]')]
+  .map(element => [element.dataset.summary, element]));
+const latest = document.querySelector('#overview-latest');
 const sectionLinks = [...document.querySelectorAll('nav a')];
 
 function showSection() {
   const current = sectionLinks.find(link => link.hash === location.hash) ?? sectionLinks[0];
-  const showActivity = current.hash === '#activity';
-  cardContainer.hidden = showActivity;
-  activityPanel.hidden = !showActivity;
+  overview.hidden = current.hash !== '#overview';
+  cardContainer.hidden = !current.hash.startsWith('#compartment-');
+  activityPanel.hidden = current.hash !== '#activity';
   for (const card of cards) {
     card.view.hidden = current.hash !== '#' + card.view.id;
   }
@@ -216,11 +273,42 @@ function deviceOnline() {
   return connected && snapshot?.online && Date.now() - snapshot.seenAt < 12000;
 }
 
+function eventText(event) {
+  return new Date(event.at).toLocaleString() + ' · ' +
+    (event.box ? 'Box ' + event.box + ' · ' : '') + event.action;
+}
+
+function renderOverview(boxes) {
+  const stats = boxes ? {
+    enabled: boxes.filter(box => box.enabled).length,
+    due: boxes.filter(box => box.enabled && box.status === 'Reminder active').length,
+    open: boxes.filter(box => box.open).length
+  } : {};
+  for (const [metric, element] of Object.entries(summary)) {
+    element.textContent = stats[metric] ?? '—';
+  }
+
+  overviewCards.forEach((card, index) => {
+    const box = boxes?.[index];
+    const details = card.querySelector('.overview-details');
+    const lid = card.querySelector('.overview-lid');
+    card.dataset.state = !box ? 'offline' : !box.enabled ? 'disabled' :
+      box.status === 'Reminder active' ? 'due' : box.status.startsWith('Reminder due') ? 'soon' : 'idle';
+    card.querySelector('.overview-state').textContent = box
+      ? (box.enabled ? box.status : 'Disabled') : 'Waiting for device';
+    details.hidden = !box?.time;
+    details.textContent = box?.time ? (box.name ? box.name + ' · ' : '') + box.time : '';
+    lid.hidden = !box;
+    lid.textContent = box ? (box.open ? 'Lid open' : 'Lid closed') : '';
+  });
+}
+
 function renderActivity(value) {
   const list = document.querySelector('#activity-list');
   list.replaceChildren();
   const rows = [];
   value.forEach(child => rows.push(child.val()));
+  latest.textContent = rows.length ? eventText(rows[rows.length - 1]) : 'No events yet.';
   if (!rows.length) {
     const empty = document.createElement('li');
     empty.textContent = 'No events yet.';
@@ -228,8 +316,7 @@ function renderActivity(value) {
   }
   for (const row of rows.reverse()) {
     const item = document.createElement('li');
-    item.textContent = new Date(row.at).toLocaleString() + ' · ' +
-      (row.box ? 'Box ' + row.box + ' · ' : '') + row.action;
+    item.textContent = eventText(row);
     list.append(item);
   }
 }
@@ -306,6 +393,7 @@ function refresh() {
     if (!accountPath) return;
     const status = snapshot;
     if (!deviceOnline()) {
+      renderOverview(null);
       device.textContent = !status && connected
       ? 'No CareBox connected to this account. Sign in to the laptop bridge with this same account.'
       : 'CareBox offline. Check the laptop bridge and box connection.';
@@ -319,6 +407,7 @@ function refresh() {
     device.textContent = status.clock ? 'Connected · Box time: ' + status.clock :
       (status.rtc ? 'Clock needs setup. Tap Sync device clock.' : 'DS3231 clock is unavailable.');
     sync.disabled = !status.rtc;
+    renderOverview(status.boxes);
     status.boxes.forEach((box, i) => {
       if (!cards[i]) addCompartment(i);
       const card = cards[i];
@@ -415,6 +504,8 @@ if (config.apiKey.startsWith('YOUR_')) {
     cardContainer.replaceChildren();
     document.querySelector('#activity-list').replaceChildren();
     snapshot = null;
+    latest.textContent = 'No events yet.';
+    renderOverview(null);
     accountPath = user ? 'carebox/' + user.uid : null;
     document.querySelector('.shell').hidden = !user;
     document.querySelector('#login-panel').hidden = Boolean(user);
