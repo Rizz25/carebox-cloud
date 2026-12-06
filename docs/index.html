@@ -119,7 +119,7 @@ button:disabled{opacity:.55;cursor:default}
 <main>
 <header>
   <div><div class="brand"><span class="mark" aria-hidden="true">+</span> CareBox</div><h1 id="page-title">Reminder Dashboard</h1><p id="device" role="status">Connecting to the box…</p></div>
-  <div class="actions"><button id="sync" class="secondary" disabled>Sync device clock</button><button id="logout" class="secondary">Sign out</button></div>
+  <div class="actions"><button id="refresh-dashboard" class="secondary" type="button">Refresh</button><button id="sync" class="secondary" disabled>Sync device clock</button><button id="logout" class="secondary">Sign out</button></div>
 </header>
 <p id="clock-feedback" class="feedback" role="status"></p>
 <section id="overview" aria-labelledby="overview-title">
@@ -205,7 +205,7 @@ button:disabled{opacity:.55;cursor:default}
 import { config } from './firebase-config.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
-import { getDatabase, limitToLast, onValue, orderByChild, push, query, ref, remove, set } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-database.js';
+import { getDatabase, limitToLast, get, onValue, orderByChild, push, query, ref, remove, set } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-database.js';
 
 const device = document.querySelector('#device');
 const sync = document.querySelector('#sync');
@@ -477,6 +477,31 @@ function refresh() {
     if (!card.saving) card.form.querySelectorAll('button').forEach(button => { button.disabled = false; });
   });
 }
+
+const refreshButton = document.querySelector('#refresh-dashboard');
+refreshButton.addEventListener('click', async () => {
+  if (!accountPath) return;
+  const path = accountPath;
+  const feedback = document.querySelector('#clock-feedback');
+  refreshButton.disabled = true;
+  feedback.textContent = 'Checking for updates…';
+  try {
+    const activityQuery = query(ref(db, path + '/events'), orderByChild('at'), limitToLast(30));
+    const [state, activity] = await Promise.all([get(ref(db, path + '/state')), get(activityQuery)]);
+    if (accountPath !== path) return;
+    const data = state.val();
+    if (!snapshot || (data && data.seenAt > snapshot.seenAt)) snapshot = data;
+    renderActivity(activity);
+    refresh();
+    feedback.textContent = deviceOnline()
+      ? 'Dashboard refreshed. Unsaved edits are kept.'
+      : 'CareBox is offline. Check the laptop bridge.';
+  } catch {
+    if (accountPath === path) feedback.textContent = 'Could not refresh. Check your connection and try again.';
+  } finally {
+    refreshButton.disabled = false;
+  }
+});
 
 sync.addEventListener('click', async () => {
   const feedback = document.querySelector('#clock-feedback');
