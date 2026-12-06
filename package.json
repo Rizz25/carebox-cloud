@@ -1,0 +1,1 @@
+{"name":"carebox-cloud","private":true,"type":"module","scripts":{"start":"node --env-file=.env bridge.js"},"engines":{"node":">=22"},"dependencies":{"firebase":"11.10.0"}}

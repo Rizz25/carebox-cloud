@@ -1,0 +1,355 @@
+
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CareBox Dashboard</title>
+<style>
+:root{color:#211e24;background:#eee9df;font:15px/1.45 system-ui,sans-serif;color-scheme:light;--ink:#211e24;--paper:#f9f5eb;--muted:#605863}
+*{box-sizing:border-box}
+body{margin:0;padding:clamp(12px,4vw,56px)}
+.shell{display:grid;grid-template-columns:188px minmax(0,1fr);max-width:1230px;margin:auto;background:var(--paper);border:1px solid #d2c9ba;border-radius:28px;overflow:hidden;min-height:680px}
+aside{display:flex;flex-direction:column;gap:24px;background:#242029;color:#f9f5eb;padding:29px 21px}
+.brand{display:flex;gap:9px;align-items:center;font-size:22px;font-weight:750;letter-spacing:-.055em}
+.mark{display:grid;place-items:center;width:30px;height:30px;border-radius:10px;background:#f3c6df;color:#28212b;font-size:22px;line-height:1}
+nav{display:grid;gap:7px}
+nav a{color:#eee4ed;text-decoration:none;padding:10px 12px;border-radius:10px;font-weight:600}
+nav a:hover,nav a:focus-visible{background:#443546}
+main{min-width:0;padding:clamp(18px,4vw,52px)}
+header{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:24px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(34px,5vw,55px);line-height:1.06;letter-spacing:-.065em}
+h2{font-size:24px;letter-spacing:-.04em}
+h3{font-size:19px;letter-spacing:-.025em}
+#device,.feedback,.enable-feedback{color:var(--muted);font-size:.88rem}
+#device{margin-top:7px;overflow-wrap:anywhere}
+#clock-feedback:empty,.enable-feedback:empty,.feedback:empty{display:none}
+#clock-feedback,.enable-feedback,.feedback{margin-top:10px}
+#cards{display:grid;gap:24px}
+#cards article+article{border-top:1px solid #d2c9ba;padding-top:23px}
+.hero{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:14px;margin:16px 0 22px}
+.tile{position:relative;min-width:0;min-height:110px;border-radius:17px;padding:17px 19px}
+.tile p{margin-top:7px;font-size:1.08rem;font-weight:680;overflow-wrap:anywhere}
+.tile.reminder{background:#f2c6df}
+.tile.reminder[data-state="due"]{background:#f0aaae}
+.tile.reminder[data-state="disabled"]{background:#e7e1df}
+.tile.reminder[data-state="soon"]{background:#f5de93}
+.tile.lid-card{background:#cbd8ef}
+.tile.lid-card[data-open="true"]{background:#f5de93}
+.tile small{font-weight:680;color:#453747}
+.panels{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(180px,1fr);gap:14px}
+.panel{min-width:0;border-radius:17px;padding:19px;border:1px solid #e1d7cb;background:#fffdf8}
+.panel.key{background:#e4e9d3;border-color:#d8dfc3}
+.key ul{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:10px}
+.key li{display:flex;gap:9px;align-items:center}
+.swatch{width:12px;height:12px;flex:none;border-radius:50%;border:1px solid #38333865;background:#777}
+.swatch.green{background:#5e884e}.swatch.white{background:white}.swatch.red{background:#c14354}
+.controls{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 14px}
+.toggle{display:flex;align-items:center;gap:7px;font-weight:650;cursor:pointer}
+.fields{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:11px;margin-top:15px}
+.fields label{min-width:0;font-weight:650;font-size:.86rem}
+input:not([type=checkbox]){display:block;min-width:0;width:100%;margin-top:5px;padding:9px;border:1px solid #cfc3c8;border-radius:9px;background:white;color:var(--ink);font:inherit}
+input[type=checkbox]{accent-color:#513d58}
+fieldset{min-width:0;margin:13px 0;padding:8px 9px;border:1px solid #d9cbd2;border-radius:10px}
+legend{font-weight:650;padding:0 4px;font-size:.86rem}
+.days{display:flex;flex-wrap:wrap;gap:5px 9px}
+.days label{display:inline-flex;align-items:center;gap:2px;font-size:.82rem;cursor:pointer}
+.actions{display:flex;flex-wrap:wrap;gap:7px}
+button{padding:9px 14px;border:1px solid var(--ink);border-radius:999px;background:var(--ink);color:#fff;font:inherit;font-weight:650;cursor:pointer}
+button.secondary{background:transparent;color:var(--ink)}
+button:hover:not(:disabled){opacity:.8}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:2px solid #794061;outline-offset:3px}
+@media(max-width:940px){.shell{grid-template-columns:145px minmax(0,1fr)}aside{padding:24px 12px}main{padding:23px}.panels{grid-template-columns:1fr}}
+@media(max-width:670px){.shell{grid-template-columns:1fr;border-radius:18px;min-height:0}aside{padding:13px 17px;flex-direction:row;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}nav{display:flex;gap:3px}nav a{padding:6px;font-size:.83rem}main{padding:16px}.hero{margin-bottom:14px}}
+@media(max-width:390px){.hero,.fields{grid-template-columns:1fr}.tile{min-height:0}}
+[hidden]{display:none!important}
+#login-panel{max-width:460px;margin:auto;padding:24px}
+#login-panel label{display:block;margin:12px 0}
+#activity{margin-top:26px}
+#activity-list{padding-left:20px}
+#activity-list li{padding:5px}
+</style>
+<section class="panel" id="login-panel">
+  <h1>CareBox</h1>
+  <form id="login">
+    <label>Email<input type="email" name="email" autocomplete="username" required></label>
+    <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+    <button>Sign in</button>
+  </form>
+  <p class="feedback" id="login-feedback" role="status"></p>
+</section>
+<div class="shell" hidden>
+<aside>
+  <div class="brand"><span class="mark" aria-hidden="true">+</span> CareBox</div>
+  <nav aria-label="Dashboard sections"><a href="#overview">Overview</a><a href="#cards">Schedule</a><a href="#activity">Activity log</a></nav>
+</aside>
+<main>
+<header id="overview">
+  <div><h1>Reminder dashboard</h1><p id="device" role="status">Connecting to the box…</p></div>
+  <div class="actions"><button id="sync" class="secondary" disabled>Sync device clock</button><button id="logout" class="secondary">Sign out</button></div>
+</header>
+<p id="clock-feedback" class="feedback" role="status"></p>
+<section id="cards" aria-label="Medicine compartments"></section>
+<section class="panel" id="activity">
+  <h2>Activity log</h2>
+  <ol id="activity-list"><li>No events yet.</li></ol>
+</section>
+<template id="compartment">
+  <article>
+    <div class="controls">
+      <h2></h2>
+      <label class="toggle"><input type="checkbox" class="enable" disabled> Enable compartment</label>
+    </div>
+    <p class="enable-feedback" role="status"></p>
+    <div class="hero">
+      <div class="tile reminder"><small>Reminder status</small><p class="status"></p></div>
+      <div class="tile lid-card"><small>Lid status</small><p class="lid"></p></div>
+    </div>
+    <div class="panels">
+      <section class="panel">
+        <h3>Reminder schedule</h3>
+        <form>
+          <div class="fields">
+            <label>Medicine name<input name="medicine" maxlength="32" required></label>
+            <label>Reminder time<input name="time" type="time" required></label>
+          </div>
+          <fieldset><legend>Repeat on</legend><div class="days"></div></fieldset>
+          <div class="actions">
+            <button type="submit">Save reminder</button>
+            <button type="button" class="secondary remove">Delete reminder</button>
+          </div>
+          <p class="feedback" role="status"></p>
+        </form>
+      </section>
+      <section class="panel key">
+        <h3>LED guide</h3>
+        <ul>
+          <li><span class="swatch red"></span>Blinking red · Due soon</li>
+          <li><span class="swatch red"></span>Red · Open the box</li>
+          <li><span class="swatch"></span>Off · Waiting, opened, or disabled</li>
+        </ul>
+      </section>
+    </div>
+  </article>
+</template>
+</main>
+</div>
+<script type="module">
+import { config } from './firebase-config.js';
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
+import { getDatabase, limitToLast, onValue, orderByChild, push, query, ref, remove, set } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-database.js';
+
+const device = document.querySelector('#device');
+const sync = document.querySelector('#sync');
+const cards = [];
+const weekdays = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+
+const login = document.querySelector('#login');
+const loginFeedback = document.querySelector('#login-feedback');
+let accountPath;
+let db;
+let connected = false;
+let snapshot;
+let subscriptions = [];
+
+async function request(path, fields) {
+  if (!accountPath || !connected || !deviceOnline()) throw new Error('CareBox is offline.');
+  const command = push(ref(db, accountPath + '/commands'));
+  const result = ref(db, accountPath + '/results/' + command.key);
+  await set(command, {path, fields: Object.fromEntries(new URLSearchParams(fields)), at: Date.now()});
+  const received = await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      stop();
+      reject(new Error('No reply from CareBox. Check the device before retrying.'));
+    }, 12000);
+    const stop = onValue(result, value => {
+      if (!value.exists()) return;
+      clearTimeout(timer);
+      stop();
+      resolve(value.val());
+    }, error => {
+      clearTimeout(timer);
+      reject(error);
+    });
+  });
+  await remove(result).catch(() => {});
+  if (!received.ok) throw new Error(received.message);
+}
+
+function deviceOnline() {
+  return connected && snapshot?.online && Date.now() - snapshot.seenAt < 12000;
+}
+
+function renderActivity(value) {
+  const list = document.querySelector('#activity-list');
+  list.replaceChildren();
+  const rows = [];
+  value.forEach(child => rows.push(child.val()));
+  if (!rows.length) {
+    const empty = document.createElement('li');
+    empty.textContent = 'No events yet.';
+    list.append(empty);
+  }
+  for (const row of rows.reverse()) {
+    const item = document.createElement('li');
+    item.textContent = new Date(row.at).toLocaleString() + ' · ' +
+      (row.box ? 'Box ' + row.box + ' · ' : '') + row.action;
+    list.append(item);
+  }
+}
+
+function fillForm(card, schedule) {
+  card.form.elements.medicine.value = schedule.name;
+  card.form.elements.time.value = schedule.time;
+  card.days.forEach((day, i) => { day.checked = schedule.days ? Boolean(schedule.days & (1 << i)) : true; });
+}
+
+async function save(card, remove) {
+  const form = card.form;
+  const days = card.days.reduce((mask, day, i) => mask | (day.checked ? 1 << i : 0), 0);
+  card.saving = true;
+  form.querySelectorAll('button').forEach(button => { button.disabled = true; });
+  try {
+    await request('/api/schedule', {
+      box:card.index, remove:remove ? '1' : '0', days,
+      name:form.elements.medicine.value.trim(), time:form.elements.time.value
+    });
+    card.feedback.textContent = remove ? 'Reminder deleted.' : 'Reminder saved.';
+    if (remove) fillForm(card, {name:'',time:'',days:0});
+  } catch (error) {
+    card.feedback.textContent = error.message;
+  } finally {
+    card.saving = false;
+    refresh();
+  }
+}
+
+function addCompartment(index) {
+  const view = document.querySelector('#compartment').content.firstElementChild.cloneNode(true);
+  view.querySelector('h2').textContent = 'Compartment ' + (index + 1);
+  const form = view.querySelector('form');
+  const days = weekdays.map(name => {
+    const label = document.createElement('label');
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    label.append(input, ' ' + name);
+    view.querySelector('.days').append(label);
+    return input;
+  });
+  const enable = view.querySelector('.enable');
+  const card = {index, view, form, days, enable, updating:false, feedback:form.querySelector('.feedback'), loaded:false};
+  enable.addEventListener('change', async () => {
+    const feedback = view.querySelector('.enable-feedback');
+    feedback.textContent = '';
+    card.updating = true;
+    enable.disabled = true;
+    try {
+      await request('/api/enabled', {box:index, enabled:enable.checked ? '1' : '0'});
+    } catch (error) {
+      enable.checked = !enable.checked;
+      feedback.textContent = error.message;
+    } finally {
+      card.updating = false;
+      enable.disabled = false;
+    }
+  });
+  form.addEventListener('submit', event => { event.preventDefault(); save(card, false); });
+  view.querySelector('.remove').addEventListener('click', () => {
+    if (confirm('Delete the saved reminder for this compartment?')) save(card, true);
+  });
+  form.querySelectorAll('button').forEach(button => { button.disabled = true; });
+  cards.push(card);
+  document.querySelector('#cards').append(view);
+}
+
+function refresh() {
+    if (!accountPath) return;
+    const status = snapshot;
+    if (!deviceOnline()) {
+      device.textContent = 'CareBox offline. Check the laptop bridge and box connection.';
+      sync.disabled = true;
+      for (const card of cards) {
+        card.enable.disabled = true;
+        card.form.querySelectorAll('button').forEach(button => { button.disabled = true; });
+      }
+      return;
+    }
+    device.textContent = status.clock ? 'Connected · Box time: ' + status.clock :
+      (status.rtc ? 'Clock needs setup. Tap Sync device clock.' : 'DS3231 clock is unavailable.');
+    sync.disabled = !status.rtc;
+    status.boxes.forEach((box, i) => {
+      if (!cards[i]) addCompartment(i);
+      const card = cards[i];
+      card.view.querySelector('.status').textContent =
+        (box.name ? box.name + ' · ' + box.time + ' · ' : '') + box.status;
+      card.view.querySelector('.lid').textContent = box.open ? 'Lid open' : 'Lid closed';
+      card.view.querySelector('.lid-card').dataset.open = String(box.open);
+      card.view.querySelector('.reminder').dataset.state = !box.enabled ? 'disabled' :
+        box.status === 'Reminder active' ? 'due' : box.status.startsWith('Reminder due') ? 'soon' : 'idle';
+      if (!card.updating) {
+        card.enable.checked = box.enabled;
+        card.enable.disabled = false;
+      }
+      if (!card.loaded) {
+        fillForm(card, box);
+        card.loaded = true;
+      }
+    });
+  cards.forEach(card => {
+    if (!card.saving) card.form.querySelectorAll('button').forEach(button => { button.disabled = false; });
+  });
+}
+
+sync.addEventListener('click', async () => {
+  const feedback = document.querySelector('#clock-feedback');
+  sync.disabled = true;
+  try {
+    const now = new Date();
+    const localSeconds = Math.floor(now.getTime() / 1000) - now.getTimezoneOffset() * 60;
+    await request('/api/clock', {seconds:localSeconds});
+    feedback.textContent = 'Clock synced to this device’s local time.';
+  } catch (error) {
+    feedback.textContent = error.message;
+  } finally {
+    sync.disabled = false;
+  }
+});
+if (config.apiKey.startsWith('YOUR_')) {
+  loginFeedback.textContent = 'Set up Firebase and fill in firebase-config.js first.';
+  login.querySelector('button').disabled = true;
+} else {
+  const app = initializeApp(config);
+  const auth = getAuth(app);
+  db = getDatabase(app);
+  login.addEventListener('submit', async event => {
+    event.preventDefault();
+    loginFeedback.textContent = 'Signing in…';
+    try {
+      await signInWithEmailAndPassword(auth, login.elements.email.value, login.elements.password.value);
+      login.reset();
+      loginFeedback.textContent = '';
+    } catch { loginFeedback.textContent = 'Sign-in failed. Check your email and password in Firebase.'; }
+  });
+  document.querySelector('#logout').addEventListener('click', () => signOut(auth));
+  onAuthStateChanged(auth, user => {
+    subscriptions.forEach(stop => stop());
+    subscriptions = [];
+    cards.length = 0;
+    document.querySelector('#cards').replaceChildren();
+    document.querySelector('#activity-list').replaceChildren();
+    snapshot = null;
+    accountPath = user ? 'carebox/' + user.uid : null;
+    document.querySelector('.shell').hidden = !user;
+    document.querySelector('#login-panel').hidden = Boolean(user);
+    if (user) {
+      subscriptions.push(onValue(ref(db, '.info/connected'), value => { connected = value.val(); refresh(); }));
+      subscriptions.push(onValue(ref(db, accountPath + '/state'), value => { snapshot = value.val(); refresh(); }));
+      subscriptions.push(onValue(query(ref(db, accountPath + '/events'), orderByChild('at'), limitToLast(30)), renderActivity));
+    }
+  });
+  setInterval(refresh, 1500);
+}
+</script>
+</html>
