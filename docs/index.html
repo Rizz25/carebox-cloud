@@ -129,7 +129,11 @@ button:disabled{opacity:.55;cursor:default}
     <div><dt>Due now</dt><dd data-summary="due">—</dd></div>
     <div><dt>Lids open</dt><dd data-summary="open">—</dd></div>
   </dl>
-  <div class="overview-grid">
+  <div class="panel overview-recent" id="next-reminder">
+    <div class="controls"><h3>Next medicine</h3><a id="next-box" hidden></a></div>
+    <p id="next-reminder-details">Waiting for CareBox.</p>
+  </div>
+  <div class="overview-grid" style="margin-top:14px">
     <a class="panel overview-box" href="#compartment-1">
       <h3>Compartment 1<span aria-hidden="true">↗</span></h3>
       <p class="overview-state">Waiting for device</p>
@@ -280,7 +284,47 @@ function eventText(event) {
     (event.box ? 'Box ' + event.box + ' · ' : '') + event.action;
 }
 
-function renderOverview(boxes) {
+function findNextReminder(boxes, clock) {
+  // The box clock represents local wall time. Use UTC arithmetic to preserve it.
+  const now = new Date(clock.replace(' ', 'T') + 'Z');
+  if (!Number.isFinite(now.getTime())) return null;
+  const secondsToday = now.getUTCHours() * 3600 + now.getUTCMinutes() * 60 + now.getUTCSeconds();
+  let next = null;
+  boxes.forEach((box, index) => {
+    if (!box.enabled || !box.days || !/^\d{2}:\d{2}$/.test(box.time)) return;
+    const [hour, minute] = box.time.split(':').map(Number);
+    for (let offset = 0; offset <= 7; offset++) {
+      const day = (now.getUTCDay() + offset) % 7;
+      const seconds = offset * 86400 + hour * 3600 + minute * 60 - secondsToday;
+      if (seconds <= 0 || !(box.days & (1 << day))) continue;
+      if (!next || seconds < next.seconds) next = {box, index, seconds};
+      break;
+    }
+  });
+  return next;
+}
+
+function countdown(seconds) {
+  if (seconds < 60) return seconds + ' sec';
+  if (seconds < 3600) return Math.floor(seconds / 60) + ' min';
+  if (seconds < 86400) return Math.floor(seconds / 3600) + 'h ' + Math.floor(seconds / 60 % 60) + 'm';
+  return Math.floor(seconds / 86400) + 'd ' + Math.floor(seconds / 3600 % 24) + 'h';
+}
+
+function renderOverview(boxes, clock = '') {
+  const next = boxes && clock ? findNextReminder(boxes, clock) : null;
+  const details = document.querySelector('#next-reminder-details');
+  const link = document.querySelector('#next-box');
+  link.hidden = !next;
+  if (next) {
+    link.href = '#compartment-' + (next.index + 1);
+    link.textContent = 'Box ' + (next.index + 1);
+    details.textContent = (next.box.name || 'Medicine') + ' · ' + next.box.time + ' · In ' + countdown(next.seconds);
+  } else {
+    details.textContent = !boxes ? 'Waiting for CareBox.' :
+      !clock ? 'Sync the device clock to see the next medicine.' : 'No upcoming reminders.';
+  }
+
   const stats = boxes ? {
     enabled: boxes.filter(box => box.enabled).length,
     due: boxes.filter(box => box.enabled && box.status === 'Reminder active').length,
@@ -409,7 +453,7 @@ function refresh() {
     device.textContent = status.clock ? 'Connected · Box time: ' + status.clock :
       (status.rtc ? 'Clock needs setup. Tap Sync device clock.' : 'DS3231 clock is unavailable.');
     sync.disabled = !status.rtc;
-    renderOverview(status.boxes);
+    renderOverview(status.boxes, status.clock);
     status.boxes.forEach((box, i) => {
       if (!cards[i]) addCompartment(i);
       const card = cards[i];
