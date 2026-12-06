@@ -16,6 +16,7 @@ aside{display:flex;flex-direction:column;gap:24px;background:#242029;color:#f9f5
 nav{display:grid;gap:7px}
 nav a{color:#eee4ed;text-decoration:none;padding:10px 12px;border-radius:10px;font-weight:600}
 nav a:hover,nav a:focus-visible{background:#443546}
+nav a[aria-current="page"]{background:#f3c6df;color:#242029}
 main{min-width:0;padding:clamp(18px,4vw,52px)}
 header{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:24px}
 h1,h2,h3,p{margin:0}
@@ -26,8 +27,7 @@ h3{font-size:19px;letter-spacing:-.025em}
 #device{margin-top:7px;overflow-wrap:anywhere}
 #clock-feedback:empty,.enable-feedback:empty,.feedback:empty{display:none}
 #clock-feedback,.enable-feedback,.feedback{margin-top:10px}
-#cards{display:grid;gap:24px}
-#cards article+article{border-top:1px solid #d2c9ba;padding-top:23px}
+#cards{min-width:0}
 .hero{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:14px;margin:16px 0 22px}
 .tile{position:relative;min-width:0;min-height:110px;border-radius:17px;padding:17px 19px}
 .tile p{margin-top:7px;font-size:1.08rem;font-weight:680;overflow-wrap:anywhere}
@@ -62,12 +62,12 @@ button:hover:not(:disabled){opacity:.8}
 button:disabled{opacity:.55;cursor:default}
 :focus-visible{outline:2px solid #794061;outline-offset:3px}
 @media(max-width:940px){.shell{grid-template-columns:145px minmax(0,1fr)}aside{padding:24px 12px}main{padding:23px}.panels{grid-template-columns:1fr}}
-@media(max-width:670px){.shell{grid-template-columns:1fr;border-radius:18px;min-height:0}aside{padding:13px 17px;flex-direction:row;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}nav{display:flex;gap:3px}nav a{padding:6px;font-size:.83rem}main{padding:16px}.hero{margin-bottom:14px}}
+@media(max-width:670px){.shell{grid-template-columns:1fr;border-radius:18px;min-height:0}aside{padding:13px 17px;flex-direction:row;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}nav{display:flex;flex-wrap:wrap;gap:4px;width:100%}nav a{padding:6px 8px;font-size:.83rem}main{padding:16px}.hero{margin-bottom:14px}}
 @media(max-width:390px){.hero,.fields{grid-template-columns:1fr}.tile{min-height:0}}
 [hidden]{display:none!important}
 #login-panel{max-width:460px;margin:auto;padding:24px}
 #login-panel label{display:block;margin:12px 0}
-#activity{margin-top:26px}
+#activity{margin-top:0}
 #activity-list{padding-left:20px}
 #activity-list li{padding:5px}
 </style>
@@ -83,7 +83,12 @@ button:disabled{opacity:.55;cursor:default}
 <div class="shell" hidden>
 <aside>
   <div class="brand"><span class="mark" aria-hidden="true">+</span> CareBox</div>
-  <nav aria-label="Dashboard sections"><a href="#overview">Overview</a><a href="#cards">Schedule</a><a href="#activity">Activity log</a></nav>
+  <nav aria-label="Dashboard sections">
+    <a href="#compartment-1" aria-current="page">Compartment 1</a>
+    <a href="#compartment-2">Compartment 2</a>
+    <a href="#compartment-3">Compartment 3</a>
+    <a href="#activity">Activity log</a>
+  </nav>
 </aside>
 <main>
 <header id="overview">
@@ -92,7 +97,7 @@ button:disabled{opacity:.55;cursor:default}
 </header>
 <p id="clock-feedback" class="feedback" role="status"></p>
 <section id="cards" aria-label="Medicine compartments"></section>
-<section class="panel" id="activity">
+<section class="panel" id="activity" hidden>
   <h2>Activity log</h2>
   <ol id="activity-list"><li>No events yet.</li></ol>
 </section>
@@ -104,8 +109,8 @@ button:disabled{opacity:.55;cursor:default}
     </div>
     <p class="enable-feedback" role="status"></p>
     <div class="hero">
-      <div class="tile reminder"><small>Reminder status</small><p class="status"></p></div>
-      <div class="tile lid-card"><small>Lid status</small><p class="lid"></p></div>
+      <div class="tile reminder"><small>Reminder status</small><p class="status">Waiting for CareBox</p></div>
+      <div class="tile lid-card"><small>Lid status</small><p class="lid">Waiting for CareBox</p></div>
     </div>
     <div class="panels">
       <section class="panel">
@@ -145,6 +150,25 @@ import { getDatabase, limitToLast, onValue, orderByChild, push, query, ref, remo
 const device = document.querySelector('#device');
 const sync = document.querySelector('#sync');
 const cards = [];
+const cardContainer = document.querySelector('#cards');
+const activityPanel = document.querySelector('#activity');
+const sectionLinks = [...document.querySelectorAll('nav a')];
+
+function showSection() {
+  const current = sectionLinks.find(link => link.hash === location.hash) ?? sectionLinks[0];
+  const showActivity = current.hash === '#activity';
+  cardContainer.hidden = showActivity;
+  activityPanel.hidden = !showActivity;
+  for (const card of cards) {
+    card.view.hidden = current.hash !== '#' + card.view.id;
+  }
+  for (const link of sectionLinks) {
+    if (link === current) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
+}
+
+window.addEventListener('hashchange', showSection);
 const weekdays = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 
 const login = document.querySelector('#login');
@@ -229,6 +253,7 @@ async function save(card, remove) {
 
 function addCompartment(index) {
   const view = document.querySelector('#compartment').content.firstElementChild.cloneNode(true);
+  view.id = 'compartment-' + (index + 1);
   view.querySelector('h2').textContent = 'Compartment ' + (index + 1);
   const form = view.querySelector('form');
   const days = weekdays.map(name => {
@@ -262,7 +287,8 @@ function addCompartment(index) {
   });
   form.querySelectorAll('button').forEach(button => { button.disabled = true; });
   cards.push(card);
-  document.querySelector('#cards').append(view);
+  cardContainer.append(view);
+  showSection();
 }
 
 function refresh() {
@@ -338,13 +364,15 @@ if (config.apiKey.startsWith('YOUR_')) {
     subscriptions.forEach(stop => stop());
     subscriptions = [];
     cards.length = 0;
-    document.querySelector('#cards').replaceChildren();
+    cardContainer.replaceChildren();
     document.querySelector('#activity-list').replaceChildren();
     snapshot = null;
     accountPath = user ? 'carebox/' + user.uid : null;
     document.querySelector('.shell').hidden = !user;
     document.querySelector('#login-panel').hidden = Boolean(user);
     if (user) {
+      for (let i = 0; i < 3; i++) addCompartment(i);
+      showSection();
       subscriptions.push(onValue(ref(db, '.info/connected'), value => { connected = value.val(); refresh(); }));
       subscriptions.push(onValue(ref(db, accountPath + '/state'), value => { snapshot = value.val(); refresh(); }));
       subscriptions.push(onValue(query(ref(db, accountPath + '/events'), orderByChild('at'), limitToLast(30)), renderActivity));
