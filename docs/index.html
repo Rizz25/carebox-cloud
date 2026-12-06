@@ -2,17 +2,18 @@
 <!doctype html>
 <html lang="en">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>CareBox Dashboard</title>
 <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
 <style>
-:root{color:#211e24;background:#eee9df;font:15px/1.45 system-ui,sans-serif;color-scheme:light;--ink:#211e24;--paper:#f9f5eb;--muted:#605863}
+:root{color:#211e24;background:#eee9df;font:15px/1.45 system-ui,sans-serif;color-scheme:light;-webkit-text-size-adjust:100%;text-size-adjust:100%;--ink:#211e24;--paper:#f9f5eb;--muted:#605863}
 *{box-sizing:border-box}
+html,body{overflow-x:clip;overscroll-behavior-x:none;touch-action:pan-y}
 body{margin:0;padding:clamp(12px,4vw,56px);padding-top:max(clamp(12px,4vw,56px),env(safe-area-inset-top))}
 .shell{max-width:1120px;margin:auto;background:var(--paper);border:1px solid #d2c9ba;border-radius:28px;min-height:600px}
 .brand{display:flex;gap:9px;align-items:center;font-size:18px;font-weight:750;letter-spacing:-.04em;margin-bottom:13px}
 .mark{display:grid;place-items:center;width:30px;height:30px;border-radius:10px;background:#f3c6df;color:#28212b;font-size:22px;line-height:1}
-nav{position:fixed;z-index:5;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(460px,calc(100% - 24px));display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;padding:7px;border:1px solid #504454;border-radius:24px;background:#242029;box-shadow:0 10px 35px #24202940}
+nav{position:fixed;z-index:5;inset-inline:12px;bottom:calc(12px + env(safe-area-inset-bottom));width:auto;max-width:460px;margin-inline:auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;padding:7px;border:1px solid #504454;border-radius:24px;background:#242029;box-shadow:0 10px 35px #24202940}
 nav a{display:grid;justify-items:center;align-content:center;gap:3px;min-height:54px;padding:4px 1px;color:#eee4ed;text-decoration:none;border-radius:16px;font-size:.8rem;font-weight:650;white-space:nowrap}
 nav a:hover,nav a:focus-visible{background:#443546}
 nav a[aria-current="page"]{color:#ffd9ed;background:#39303e}
@@ -50,7 +51,9 @@ h3{font-size:19px;letter-spacing:-.025em}
 .toggle{display:flex;align-items:center;gap:7px;font-weight:650;cursor:pointer}
 .fields{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:11px;margin-top:15px}
 .fields label{min-width:0;font-weight:650;font-size:.86rem}
-input:not([type=checkbox]){display:block;min-width:0;width:100%;margin-top:5px;padding:9px;border:1px solid #cfc3c8;border-radius:9px;background:white;color:var(--ink);font:inherit}
+input:not([type=checkbox]){display:block;min-width:0;max-width:100%;width:100%;height:44px;margin-top:5px;padding:0 10px;border:1px solid #cfc3c8;border-radius:9px;background:white;color:var(--ink);font-family:inherit;font-size:16px;font-weight:inherit;line-height:normal}
+input[type=time]{appearance:none;-webkit-appearance:none;text-align:start}
+input[type=time]::-webkit-date-and-time-value{text-align:start;margin:0}
 input[type=checkbox]{accent-color:#513d58}
 fieldset{min-width:0;margin:13px 0;padding:8px 9px;border:1px solid #d9cbd2;border-radius:10px}
 legend{font-weight:650;padding:0 4px;font-size:.86rem}
@@ -64,7 +67,8 @@ button:disabled{opacity:.55;cursor:default}
 :focus-visible{outline:2px solid #794061;outline-offset:3px}
 @media(max-width:940px){.panels{grid-template-columns:1fr}}
 @media(max-width:670px){.shell{border-radius:18px;min-height:0}main{padding:16px 16px calc(106px + env(safe-area-inset-bottom))}.hero{margin-bottom:14px}}
-@media(max-width:390px){.hero,.fields{grid-template-columns:1fr}.tile{min-height:0}}
+@media(max-width:520px){.fields{grid-template-columns:1fr}}
+@media(max-width:390px){.hero{grid-template-columns:1fr}.tile{min-height:0}}
 [hidden]{display:none!important}
 #login-panel{max-width:460px;margin:auto;padding:24px}
 #login-panel label{display:block;margin:12px 0}
@@ -151,6 +155,9 @@ import { getDatabase, limitToLast, onValue, orderByChild, push, query, ref, remo
 const device = document.querySelector('#device');
 const sync = document.querySelector('#sync');
 const cards = [];
+for (const gesture of ['gesturestart', 'gesturechange']) {
+  document.addEventListener(gesture, event => event.preventDefault(), {passive:false});
+}
 const cardContainer = document.querySelector('#cards');
 const activityPanel = document.querySelector('#activity');
 const sectionLinks = [...document.querySelectorAll('nav a')];
@@ -244,6 +251,7 @@ async function save(card, remove) {
     });
     card.feedback.textContent = remove ? 'Reminder deleted.' : 'Reminder saved.';
     if (remove) fillForm(card, {name:'',time:'',days:0});
+    card.dirty = false;
   } catch (error) {
     card.feedback.textContent = error.message;
   } finally {
@@ -266,7 +274,7 @@ function addCompartment(index) {
     return input;
   });
   const enable = view.querySelector('.enable');
-  const card = {index, view, form, days, enable, updating:false, feedback:form.querySelector('.feedback'), loaded:false};
+  const card = {index, view, form, days, enable, updating:false, feedback:form.querySelector('.feedback'), scheduleKey:null, dirty:false};
   enable.addEventListener('change', async () => {
     const feedback = view.querySelector('.enable-feedback');
     feedback.textContent = '';
@@ -282,6 +290,7 @@ function addCompartment(index) {
       enable.disabled = false;
     }
   });
+  form.addEventListener('input', () => { card.dirty = true; });
   form.addEventListener('submit', event => { event.preventDefault(); save(card, false); });
   view.querySelector('.remove').addEventListener('click', () => {
     if (confirm('Delete the saved reminder for this compartment?')) save(card, true);
@@ -322,9 +331,10 @@ function refresh() {
         card.enable.checked = box.enabled;
         card.enable.disabled = false;
       }
-      if (!card.loaded) {
+      const scheduleKey = JSON.stringify([box.name, box.time, box.days]);
+      if (!card.dirty && !card.saving && scheduleKey !== card.scheduleKey) {
         fillForm(card, box);
-        card.loaded = true;
+        card.scheduleKey = scheduleKey;
       }
     });
   cards.forEach(card => {
