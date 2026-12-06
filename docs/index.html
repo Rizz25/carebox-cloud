@@ -4,6 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CareBox Dashboard</title>
+<meta name="theme-color" content="#242029">
+<meta name="apple-mobile-web-app-title" content="CareBox">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+<link rel="icon" type="image/png" href="./icon-192.png">
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(error => console.warn('CareBox offline page:', error));
+  });
+}
+</script>
 <style>
 :root{color:#211e24;background:#eee9df;font:15px/1.45 system-ui,sans-serif;color-scheme:light;--ink:#211e24;--paper:#f9f5eb;--muted:#605863}
 *{box-sizing:border-box}
