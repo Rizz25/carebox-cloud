@@ -466,11 +466,18 @@ function deviceOnline() {
   return connected && snapshot?.online && Date.now() - snapshot.seenAt < 12000;
 }
 
+function deviceUnavailableMessage() {
+  if (connected && snapshot === null) {
+    return 'No CareBox is linked to this account. The laptop bridge must use this account to connect a box.';
+  }
+  return 'CareBox offline. Check the laptop bridge and box connection.';
+}
+
 function connectBox(owner) {
   subscriptions.forEach(stop => stop());
   subscriptions = [];
   connected = false;
-  snapshot = null;
+  snapshot = undefined;
   cards.length = 0;
   cardContainer.replaceChildren();
   document.querySelector('#activity-list').replaceChildren();
@@ -493,7 +500,7 @@ function connectBox(owner) {
     refresh();
   }, () => {
     if (accountPath !== path) return;
-    snapshot = null;
+    snapshot = undefined;
     refresh();
   }));
   const history = query(ref(db, path + '/events'), orderByChild('at'), limitToLast(30));
@@ -719,9 +726,7 @@ function refresh() {
     const status = snapshot;
     if (!deviceOnline()) {
       renderOverview(null);
-      device.textContent = !status && connected
-      ? 'No CareBox connected to this account. Sign in to the laptop bridge with this same account.'
-      : 'CareBox offline. Check the laptop bridge and box connection.';
+      device.textContent = deviceUnavailableMessage();
       sync.disabled = true;
       for (const card of cards) {
         card.enable.disabled = true;
@@ -774,7 +779,7 @@ refreshButton.addEventListener('click', async () => {
     refresh();
     feedback.textContent = deviceOnline()
       ? 'Dashboard refreshed. Unsaved edits are kept.'
-      : 'CareBox is offline. Check the laptop bridge.';
+      : deviceUnavailableMessage();
   } catch {
     if (accountPath === path) feedback.textContent = 'Could not refresh. Check your connection and try again.';
   } finally {
