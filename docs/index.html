@@ -246,7 +246,8 @@ button:disabled{opacity:.55;cursor:default}
     </div>
     <div class="panels">
       <section class="panel">
-        <h3>Reminder schedule</h3>
+        <h3>My reminder times</h3>
+        <p class="feedback timer-capacity"></p>
         <form>
           <div class="fields">
             <label>Medicine name<input name="medicine" maxlength="32" required></label>
@@ -272,7 +273,7 @@ button:disabled{opacity:.55;cursor:default}
           <fieldset><legend>Repeat on</legend><div class="days"></div></fieldset>
           <div class="actions">
             <button type="submit">Save reminder</button>
-            <button type="button" class="secondary remove">Delete reminder</button>
+            <button type="button" class="secondary remove">Remove my times</button>
           </div>
           <p class="feedback" role="status"></p>
         </form>
@@ -349,8 +350,10 @@ let accountPath;
 let db;
 let connected = false;
 let snapshot;
+let myTimers;
 let subscriptions = [];
 let currentUser;
+let stopAssignment;
 const profileForm = document.querySelector('#profile-form');
 const profileFeedback = document.querySelector('#profile-feedback');
 const profilePhoto = document.querySelector('#profile-photo');
@@ -442,7 +445,7 @@ async function request(path, fields) {
   const key = currentUser.uid + '_' + push(queue).key;
   const command = ref(db, accountPath + '/commands/' + key);
   const result = ref(db, accountPath + '/results/' + key);
-  await set(command, {path, fields: Object.fromEntries(new URLSearchParams(fields)), at: Date.now()});
+  await set(command, {path, actor:currentUser.uid, fields: Object.fromEntries(new URLSearchParams(fields)), at: Date.now()});
   const received = await new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       stop();
@@ -468,7 +471,7 @@ function deviceOnline() {
 
 function deviceUnavailableMessage() {
   if (connected && snapshot === null) {
-    return 'No CareBox is linked to this account. The laptop bridge must use this account to connect a box.';
+    return 'No CareBox is linked to this account. Ask the CareBox administrator to assign it.';
   }
   return 'CareBox offline. Check the laptop bridge and box connection.';
 }
@@ -478,6 +481,7 @@ function connectBox(owner) {
   subscriptions = [];
   connected = false;
   snapshot = undefined;
+  myTimers = undefined;
   cards.length = 0;
   cardContainer.replaceChildren();
   document.querySelector('#activity-list').replaceChildren();
@@ -507,6 +511,15 @@ function connectBox(owner) {
   subscriptions.push(onValue(history, value => {
     if (accountPath === path) renderActivity(value);
   }));
+  subscriptions.push(onValue(ref(db, path + '/myTimers/' + currentUser.uid), value => {
+    if (accountPath !== path) return;
+    myTimers = value.val();
+    refresh();
+  }));
+}
+
+function isBoxOwner() {
+  return accountPath === 'carebox/' + currentUser?.uid;
 }
 
 function eventText(event) {
@@ -625,6 +638,7 @@ function fillForm(card, schedule) {
 }
 
 async function save(card, remove) {
+  if (!snapshot?.ownedTimers || myTimers === undefined) return;
   const form = card.form;
   const times = [...form.querySelectorAll('input[name="time"]')].map(input => input.value).filter(Boolean);
   card.feedback.textContent = '';
@@ -636,13 +650,12 @@ async function save(card, remove) {
   card.saving = true;
   form.querySelectorAll('button').forEach(button => { button.disabled = true; });
   try {
-    await request('/api/schedule', {
-      box:card.index, remove:remove ? '1' : '0', days,
-      name:form.elements.medicine.value.trim(), times:times.join(',')
+    await request('/api/personal-timers', {
+      box:card.index, days,
+      name:form.elements.medicine.value.trim(), times:remove ? '' : times.join(',')
     });
     if (remove) {
-      card.feedback.textContent = 'Reminder deleted.';
-      fillForm(card, {name:'',times:[],days:0});
+      card.feedback.textContent = 'Your reminder times were removed.';
     }
     card.dirty = false;
   } catch (error) {
@@ -669,6 +682,7 @@ function addCompartment(index) {
     return input;
   });
   const enable = view.querySelector('.enable');
+  enable.closest('label').hidden = !isBoxOwner();
   const addTime = form.querySelector('.add-time');
   const extraTimes = [...form.querySelectorAll('.extra-time')];
   const card = {index, view, form, days, enable, addTime, extraTimes, updating:false, feedback:form.querySelector('.feedback'), scheduleKey:null, dirty:false};
@@ -713,7 +727,7 @@ function addCompartment(index) {
   form.addEventListener('input', () => { card.dirty = true; });
   form.addEventListener('submit', event => { event.preventDefault(); save(card, false); });
   view.querySelector('.remove').addEventListener('click', () => {
-    if (confirm('Delete the saved reminder for this compartment?')) save(card, true);
+    if (confirm('Remove all of your reminder times for this compartment?')) save(card, true);
   });
   form.querySelectorAll('button').forEach(button => { button.disabled = true; });
   cards.push(card);
@@ -736,8 +750,9 @@ function refresh() {
     }
     device.textContent = status.clock ? 'Connected · Box time: ' + status.clock :
       (status.rtc ? 'Clock needs setup. Tap Sync device clock.' : 'DS3231 clock is unavailable.');
-    sync.disabled = !status.rtc;
+    sync.disabled = !status.rtc || !isBoxOwner();
     renderOverview(status.boxes, status.clock);
+    const ready = status.ownedTimers === true && myTimers !== undefined;
     status.boxes.forEach((box, i) => {
       if (!cards[i]) addCompartment(i);
       const card = cards[i];
@@ -749,16 +764,25 @@ function refresh() {
         box.status === 'Reminder active' ? 'due' : box.status.startsWith('Reminder due') ? 'soon' : 'idle';
       if (!card.updating) {
         card.enable.checked = box.enabled;
-        card.enable.disabled = false;
+        card.enable.disabled = !isBoxOwner();
       }
-      const scheduleKey = JSON.stringify([box.name, scheduleTimes(box), box.days]);
+      const own = myTimers?.[i];
+      const times = scheduleTimes(own);
+      const shared = scheduleTimes(box);
+      card.view.querySelector('.timer-capacity').textContent = ready
+        ? shared.length + ' of 5 distinct times in use across accounts.'
+        : 'Personal reminder editing needs the updated CareBox bridge.';
+      const allowSettings = ready && isBoxOwner() && !own?.hasOtherTimers;
+      card.form.elements.medicine.disabled = !allowSettings;
+      card.days.forEach(day => { day.disabled = !allowSettings; });
+      const scheduleKey = JSON.stringify([box.name, times, box.days]);
       if (!card.dirty && !card.saving && scheduleKey !== card.scheduleKey) {
-        fillForm(card, box);
+        fillForm(card, {...box, times});
         card.scheduleKey = scheduleKey;
       }
     });
   cards.forEach(card => {
-    if (!card.saving) card.form.querySelectorAll('button').forEach(button => { button.disabled = false; });
+    if (!card.saving) card.form.querySelectorAll('button').forEach(button => { button.disabled = !ready; });
   });
 }
 
@@ -884,12 +908,23 @@ if (config.apiKey.startsWith('YOUR_')) {
   });
   document.querySelector('#logout').addEventListener('click', () => signOut(auth));
   onAuthStateChanged(auth, user => {
+    stopAssignment?.();
+    stopAssignment = undefined;
     connectBox(null);
     currentUser = user;
     loadProfile(user);
     document.querySelector('.shell').hidden = !user;
     document.querySelector('#login-panel').hidden = Boolean(user);
-    if (user) connectBox(user.uid);
+    if (user) {
+      connectBox(user.uid);
+      stopAssignment = onValue(ref(db, 'boxAssignments/' + user.uid), value => {
+        if (currentUser !== user) return;
+        const assigned = value.val();
+        const owner = typeof assigned === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(assigned)
+          ? assigned : user.uid;
+        if (accountPath !== 'carebox/' + owner) connectBox(owner);
+      });
+    }
   });
   setInterval(refresh, 1500);
 }

@@ -6,6 +6,7 @@ export function commandFields(command, now = Date.now()) {
   const { box, name, time, times, days, remove, enabled, seconds } = fields;
   if (command.path === '/api/clock' && /^\d{10}$/.test(seconds)) return { seconds };
   if (!/^[012]$/.test(box)) throw new Error('Invalid compartment.');
+  if (command.path === '/api/personal-timers') return { box, times, name, days };
   if (command.path === '/api/enabled' && /^[01]$/.test(enabled)) return { box, enabled };
   if (command.path === '/api/schedule') {
     if (remove === '1') return { box, remove };

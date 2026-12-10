@@ -2,11 +2,38 @@
   "rules": {
     ".read": false,
     ".write": false,
+    "boxAssignments": {
+      "$member": {
+        ".read": "auth != null && (auth.uid === $member || data.val() === auth.uid)"
+      }
+    },
     "carebox": {
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
         ".write": "auth != null && auth.uid === $uid",
-        "events": { ".indexOn": ["at"] }
+        "state": {
+          ".read": "auth != null && root.child('boxAssignments').child(auth.uid).val() === $uid"
+        },
+        "events": {
+          ".read": "auth != null && root.child('boxAssignments').child(auth.uid).val() === $uid",
+          ".indexOn": ["at"]
+        },
+        "myTimers": {
+          "$member": {
+            ".read": "auth != null && auth.uid === $member && root.child('boxAssignments').child(auth.uid).val() === $uid"
+          }
+        },
+        "commands": {
+          "$key": {
+            ".write": "auth != null && root.child('boxAssignments').child(auth.uid).val() === $uid && $key.beginsWith(auth.uid + '_') && !data.exists() && newData.exists() && newData.child('actor').val() === auth.uid && newData.child('path').val() === '/api/personal-timers' && newData.child('at').isNumber() && newData.child('fields').child('times').isString() && newData.child('fields').child('times').val().length <= 29"
+          }
+        },
+        "results": {
+          "$key": {
+            ".read": "auth != null && root.child('boxAssignments').child(auth.uid).val() === $uid && $key.beginsWith(auth.uid + '_')",
+            ".write": "auth != null && root.child('boxAssignments').child(auth.uid).val() === $uid && $key.beginsWith(auth.uid + '_') && !newData.exists()"
+          }
+        }
       }
     }
   }
