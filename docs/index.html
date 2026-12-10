@@ -178,7 +178,11 @@ button:disabled{opacity:.55;cursor:default}
         <form>
           <div class="fields">
             <label>Medicine name<input name="medicine" maxlength="32" required></label>
-            <label>Reminder time<input name="time" type="time" required></label>
+            <label>Reminder time 1<input name="time" type="time" required></label>
+            <label>Reminder time 2<input name="time" type="time"></label>
+            <label>Reminder time 3<input name="time" type="time"></label>
+            <label>Reminder time 4<input name="time" type="time"></label>
+            <label>Reminder time 5<input name="time" type="time"></label>
           </div>
           <fieldset><legend>Repeat on</legend><div class="days"></div></fieldset>
           <div class="actions">
@@ -284,6 +288,11 @@ function eventText(event) {
     (event.box ? 'Box ' + event.box + ' · ' : '') + event.action;
 }
 
+function scheduleTimes(box) {
+  if (!box) return [];
+  return Array.isArray(box.times) ? box.times.filter(Boolean) : box.time ? [box.time] : [];
+}
+
 function findNextReminder(boxes, clock) {
   // The box clock represents local wall time. Use UTC arithmetic to preserve it.
   const now = new Date(clock.replace(' ', 'T') + 'Z');
@@ -291,14 +300,17 @@ function findNextReminder(boxes, clock) {
   const secondsToday = now.getUTCHours() * 3600 + now.getUTCMinutes() * 60 + now.getUTCSeconds();
   let next = null;
   boxes.forEach((box, index) => {
-    if (!box.enabled || !box.days || !/^\d{2}:\d{2}$/.test(box.time)) return;
-    const [hour, minute] = box.time.split(':').map(Number);
-    for (let offset = 0; offset <= 7; offset++) {
-      const day = (now.getUTCDay() + offset) % 7;
-      const seconds = offset * 86400 + hour * 3600 + minute * 60 - secondsToday;
-      if (seconds <= 0 || !(box.days & (1 << day))) continue;
-      if (!next || seconds < next.seconds) next = {box, index, seconds};
-      break;
+    if (!box.enabled || !box.days) return;
+    for (const time of scheduleTimes(box)) {
+      if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) continue;
+      const [hour, minute] = time.split(':').map(Number);
+      for (let offset = 0; offset <= 7; offset++) {
+        const day = (now.getUTCDay() + offset) % 7;
+        const seconds = offset * 86400 + hour * 3600 + minute * 60 - secondsToday;
+        if (seconds <= 0 || !(box.days & (1 << day))) continue;
+        if (!next || seconds < next.seconds) next = {box, index, seconds, time};
+        break;
+      }
     }
   });
   return next;
@@ -319,7 +331,7 @@ function renderOverview(boxes, clock = '') {
   if (next) {
     link.href = '#compartment-' + (next.index + 1);
     link.textContent = 'Box ' + (next.index + 1);
-    details.textContent = (next.box.name || 'Medicine') + ' · ' + next.box.time + ' · In ' + countdown(next.seconds);
+    details.textContent = (next.box.name || 'Medicine') + ' · ' + next.time + ' · In ' + countdown(next.seconds);
   } else {
     details.textContent = !boxes ? 'Waiting for CareBox.' :
       !clock ? 'Sync the device clock to see the next medicine.' : 'No upcoming reminders.';
@@ -342,8 +354,9 @@ function renderOverview(boxes, clock = '') {
       box.status === 'Reminder active' ? 'due' : box.status.startsWith('Reminder due') ? 'soon' : 'idle';
     card.querySelector('.overview-state').textContent = box
       ? (box.enabled ? box.status : 'Disabled') : 'Waiting for device';
-    details.hidden = !box?.time;
-    details.textContent = box?.time ? (box.name ? box.name + ' · ' : '') + box.time : '';
+    const times = scheduleTimes(box);
+    details.hidden = !times.length;
+    details.textContent = times.length ? (box.name ? box.name + ' · ' : '') + times.join(', ') : '';
     lid.hidden = !box;
     lid.textContent = box ? (box.open ? 'Lid open' : 'Lid closed') : '';
   });
@@ -369,22 +382,28 @@ function renderActivity(value) {
 
 function fillForm(card, schedule) {
   card.form.elements.medicine.value = schedule.name;
-  card.form.elements.time.value = schedule.time;
+  const times = scheduleTimes(schedule);
+  [...card.form.querySelectorAll('input[name="time"]')].forEach((input, i) => { input.value = times[i] ?? ''; });
   card.days.forEach((day, i) => { day.checked = schedule.days ? Boolean(schedule.days & (1 << i)) : true; });
 }
 
 async function save(card, remove) {
   const form = card.form;
+  const times = [...form.querySelectorAll('input[name="time"]')].map(input => input.value).filter(Boolean);
+  if (!remove && new Set(times).size !== times.length) {
+    card.feedback.textContent = 'Enter each reminder time once.';
+    return;
+  }
   const days = card.days.reduce((mask, day, i) => mask | (day.checked ? 1 << i : 0), 0);
   card.saving = true;
   form.querySelectorAll('button').forEach(button => { button.disabled = true; });
   try {
     await request('/api/schedule', {
       box:card.index, remove:remove ? '1' : '0', days,
-      name:form.elements.medicine.value.trim(), time:form.elements.time.value
+      name:form.elements.medicine.value.trim(), times:times.join(',')
     });
     card.feedback.textContent = remove ? 'Reminder deleted.' : 'Reminder saved.';
-    if (remove) fillForm(card, {name:'',time:'',days:0});
+    if (remove) fillForm(card, {name:'',times:[],days:0});
     card.dirty = false;
   } catch (error) {
     card.feedback.textContent = error.message;
@@ -458,7 +477,7 @@ function refresh() {
       if (!cards[i]) addCompartment(i);
       const card = cards[i];
       card.view.querySelector('.status').textContent =
-        (box.name ? box.name + ' · ' + box.time + ' · ' : '') + box.status;
+        (box.name ? box.name + ' · ' + scheduleTimes(box).join(', ') + ' · ' : '') + box.status;
       card.view.querySelector('.lid').textContent = box.open ? 'Lid open' : 'Lid closed';
       card.view.querySelector('.lid-card').dataset.open = String(box.open);
       card.view.querySelector('.reminder').dataset.state = !box.enabled ? 'disabled' :
@@ -467,7 +486,7 @@ function refresh() {
         card.enable.checked = box.enabled;
         card.enable.disabled = false;
       }
-      const scheduleKey = JSON.stringify([box.name, box.time, box.days]);
+      const scheduleKey = JSON.stringify([box.name, scheduleTimes(box), box.days]);
       if (!card.dirty && !card.saving && scheduleKey !== card.scheduleKey) {
         fillForm(card, box);
         card.scheduleKey = scheduleKey;
