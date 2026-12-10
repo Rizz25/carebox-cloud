@@ -418,7 +418,7 @@ function renderActivity(value) {
   }
 }
 
-function showReminderDialog(title, message) {
+function showMessageDialog(title, message) {
   const dialog = document.querySelector('#reminder-dialog');
   dialog.querySelector('h2').textContent = title;
   dialog.querySelector('p').textContent = message;
@@ -439,7 +439,7 @@ async function save(card, remove) {
   const times = [...form.querySelectorAll('input[name="time"]')].map(input => input.value).filter(Boolean);
   card.feedback.textContent = '';
   if (!remove && new Set(times).size !== times.length) {
-    showReminderDialog('Duplicate reminder time', 'Each reminder time must be different.');
+    showMessageDialog('Duplicate reminder time', 'Each reminder time must be different.');
     return;
   }
   const days = card.days.reduce((mask, day, i) => mask | (day.checked ? 1 << i : 0), 0);
@@ -462,7 +462,7 @@ async function save(card, remove) {
     card.saving = false;
     refresh();
   }
-  if (!remove) showReminderDialog('Reminder saved', 'CareBox saved your schedule.');
+  if (!remove) showMessageDialog('Reminder saved', 'CareBox saved your schedule.');
 }
 
 function addCompartment(index) {
@@ -649,14 +649,18 @@ if (config.apiKey.startsWith('YOUR_')) {
       login.reset();
       setAuthMode(false);
     } catch (error) {
-      if (signingUp && error.code === 'auth/email-already-in-use') {
+      if (!signingUp) {
+        loginFeedback.textContent = '';
+        const message = error.code === 'auth/network-request-failed'
+          ? 'Check your internet connection and try again.'
+          : 'Check your email and password, then try again.';
+        showMessageDialog('Sign-in failed', message);
+      } else if (error.code === 'auth/email-already-in-use') {
         loginFeedback.textContent = 'That email already has an account. Choose Back to sign in.';
-      } else if (signingUp && ['auth/weak-password', 'auth/password-does-not-meet-requirements'].includes(error.code)) {
+      } else if (['auth/weak-password', 'auth/password-does-not-meet-requirements'].includes(error.code)) {
         loginFeedback.textContent = 'Choose a stronger password and try again.';
       } else {
-        loginFeedback.textContent = signingUp
-          ? 'Could not create your account. Check your details and try again.'
-          : 'Sign-in failed. Check your email and password.';
+        loginFeedback.textContent = 'Could not create your account. Check your details and try again.';
       }
     } finally {
       submit.disabled = false;
