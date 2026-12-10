@@ -2,38 +2,11 @@
   "rules": {
     ".read": false,
     ".write": false,
-    "boxAccess": {
-      "$member": {
-        ".read": "auth != null && auth.uid === $member",
-        "$owner": {
-          ".write": "auth != null && auth.uid === $owner && $owner !== $member",
-          ".validate": "newData.val() === true"
-        }
-      }
-    },
     "carebox": {
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
         ".write": "auth != null && auth.uid === $uid",
-        "state": {
-          ".read": "auth != null && root.child('boxAccess').child(auth.uid).child($uid).val() === true"
-        },
-        "events": {
-          ".read": "auth != null && root.child('boxAccess').child(auth.uid).child($uid).val() === true",
-          ".indexOn": ["at"]
-        },
-        "commands": {
-          "$key": {
-            ".write": "auth != null && root.child('boxAccess').child(auth.uid).child($uid).val() === true && $key.beginsWith(auth.uid + '_') && !data.exists() && newData.exists()",
-            ".validate": "newData.hasChildren(['path', 'fields', 'at']) && newData.child('at').isNumber() && (newData.child('path').val() === '/api/schedule' || newData.child('path').val() === '/api/enabled' || newData.child('path').val() === '/api/clock')"
-          }
-        },
-        "results": {
-          "$key": {
-            ".read": "auth != null && root.child('boxAccess').child(auth.uid).child($uid).val() === true && $key.beginsWith(auth.uid + '_')",
-            ".write": "auth != null && root.child('boxAccess').child(auth.uid).child($uid).val() === true && $key.beginsWith(auth.uid + '_') && !newData.exists()"
-          }
-        }
+        "events": { ".indexOn": ["at"] }
       }
     }
   }
