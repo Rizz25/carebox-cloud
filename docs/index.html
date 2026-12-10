@@ -89,8 +89,24 @@ button:disabled{opacity:.55;cursor:default}
 }
 @media(max-width:390px){.hero{grid-template-columns:1fr}.tile{min-height:0}}
 [hidden]{display:none!important}
-#login-panel{width:100%;max-width:460px;margin:auto;padding:24px}
-#login-panel label{display:block;margin:12px 0}
+#login-panel{width:100%;max-width:460px;margin:auto;overflow:hidden;padding:0;border-radius:26px;box-shadow:0 18px 45px #2420291a}
+.login-banner{padding:clamp(24px,7vw,36px);background:#242029;color:#fffdf8}
+.login-banner .brand{margin-bottom:20px}
+.login-banner .mark{color:#242029}
+.login-banner h1{font-size:clamp(32px,8vw,43px)}
+.login-banner p{margin-top:8px;color:#eee4ed}
+.login-body{padding:clamp(24px,7vw,36px)}
+#login label{display:block;margin:0 0 16px;font-weight:650}
+#login label[for=auth-password]{margin-bottom:0}
+.password-field{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end;margin-bottom:16px}
+.password-field button{min-height:44px}
+.login-actions{display:grid;gap:10px}
+.login-actions button{min-height:44px}
+.share-panel{margin-top:14px}
+.share-panel p{margin:7px 0}
+.share-panel code{overflow-wrap:anywhere}
+.share-panel label,.share-panel select{display:block;margin-top:10px}
+.share-panel .actions{margin-top:10px}
 #activity{margin-top:0}
 #activity-list{padding-left:20px}
 #activity-list li{padding:5px}
@@ -115,16 +131,26 @@ button:disabled{opacity:.55;cursor:default}
 @media(max-width:370px){nav a{font-size:.73rem}.overview-summary > div{padding:8px}}
 </style>
 <section class="panel" id="login-panel">
-  <h1>CareBox</h1>
-  <form id="login">
-    <label>Email<input type="email" name="email" autocomplete="username" required></label>
-    <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
-    <div class="actions">
-      <button id="auth-submit" type="submit">Sign in</button>
-      <button class="secondary" id="auth-mode" type="button">Create account</button>
-    </div>
-  </form>
-  <p class="feedback" id="login-feedback" role="status"></p>
+  <div class="login-banner">
+    <div class="brand"><span class="mark" aria-hidden="true">+</span> CareBox</div>
+    <h1 id="auth-title">Sign in</h1>
+    <p>Access your reminders and compartment activity.</p>
+  </div>
+  <div class="login-body">
+    <form id="login">
+      <label>Email<input type="email" name="email" autocomplete="username" required></label>
+      <label for="auth-password">Password</label>
+      <div class="password-field">
+        <input id="auth-password" type="password" name="password" autocomplete="current-password" required>
+        <button class="secondary" id="toggle-password" type="button" aria-controls="auth-password" aria-label="Show password">Show</button>
+      </div>
+      <div class="login-actions">
+        <button id="auth-submit" type="submit">Sign in</button>
+        <button class="secondary" id="auth-mode" type="button">Create account</button>
+      </div>
+    </form>
+    <p class="feedback" id="login-feedback" role="status"></p>
+  </div>
 </section>
 <div class="shell" hidden>
 <nav aria-label="Dashboard sections">
@@ -175,6 +201,21 @@ button:disabled{opacity:.55;cursor:default}
     <div class="controls"><h3>Latest activity</h3><a href="#activity">View log</a></div>
     <p id="overview-latest">No events yet.</p>
   </div>
+  <details class="panel share-panel">
+    <summary>Share CareBox</summary>
+    <p>Your account ID</p>
+    <div class="controls"><code id="sharing-id"></code><button class="secondary" id="copy-sharing-id" type="button">Copy ID</button></div>
+    <label id="box-picker" hidden>Choose CareBox<select id="shared-box"></select></label>
+    <form id="share-box">
+      <p>To share your box, enter the other person’s account ID. They’ll have the same reminder and compartment controls.</p>
+      <label>Other person’s account ID<input name="member" autocomplete="off" autocapitalize="none" maxlength="128" required></label>
+      <div class="actions">
+        <button type="submit" value="grant">Grant access</button>
+        <button class="secondary" type="submit" value="revoke">Revoke access</button>
+      </div>
+    </form>
+    <p id="sharing-feedback" class="feedback" role="status"></p>
+  </details>
 </section>
 <section id="cards" aria-label="Medicine compartments" hidden></section>
 <section class="panel" id="activity" aria-labelledby="page-title" hidden>
@@ -290,11 +331,17 @@ let db;
 let connected = false;
 let snapshot;
 let subscriptions = [];
+let currentUser;
+let stopSharing;
+const sharingFeedback = document.querySelector('#sharing-feedback');
+const sharedBox = document.querySelector('#shared-box');
 
 async function request(path, fields) {
   if (!accountPath || !connected || !deviceOnline()) throw new Error('CareBox is offline.');
-  const command = push(ref(db, accountPath + '/commands'));
-  const result = ref(db, accountPath + '/results/' + command.key);
+  const queue = ref(db, accountPath + '/commands');
+  const key = currentUser.uid + '_' + push(queue).key;
+  const command = ref(db, accountPath + '/commands/' + key);
+  const result = ref(db, accountPath + '/results/' + key);
   await set(command, {path, fields: Object.fromEntries(new URLSearchParams(fields)), at: Date.now()});
   const received = await new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -318,6 +365,87 @@ async function request(path, fields) {
 function deviceOnline() {
   return connected && snapshot?.online && Date.now() - snapshot.seenAt < 12000;
 }
+
+function connectBox(owner) {
+  subscriptions.forEach(stop => stop());
+  subscriptions = [];
+  connected = false;
+  snapshot = null;
+  cards.length = 0;
+  cardContainer.replaceChildren();
+  document.querySelector('#activity-list').replaceChildren();
+  latest.textContent = 'No events yet.';
+  renderOverview(null);
+  accountPath = owner ? 'carebox/' + owner : null;
+  if (!accountPath) return;
+  const path = accountPath;
+  for (let i = 0; i < 3; i++) addCompartment(i);
+  showSection();
+  refresh();
+  subscriptions.push(onValue(ref(db, '.info/connected'), value => {
+    if (accountPath !== path) return;
+    connected = value.val();
+    refresh();
+  }));
+  subscriptions.push(onValue(ref(db, path + '/state'), value => {
+    if (accountPath !== path) return;
+    snapshot = value.val();
+    refresh();
+  }, () => {
+    if (accountPath !== path) return;
+    snapshot = null;
+    refresh();
+  }));
+  const history = query(ref(db, path + '/events'), orderByChild('at'), limitToLast(30));
+  subscriptions.push(onValue(history, value => {
+    if (accountPath === path) renderActivity(value);
+  }));
+}
+
+function listBoxes(user, grants) {
+  const owners = Object.keys(grants ?? {}).filter(owner => grants[owner] === true && owner !== user.uid);
+  const previous = sharedBox.value;
+  sharedBox.replaceChildren();
+  for (const owner of [user.uid, ...owners]) {
+    const label = owner === user.uid ? 'My CareBox' : owners.length === 1 ? 'Shared CareBox' : 'Shared CareBox · ' + owner.slice(0, 8);
+    sharedBox.add(new Option(label, owner));
+  }
+  sharedBox.value = previous && [user.uid, ...owners].includes(previous)
+    ? previous : owners[0] ?? user.uid;
+  document.querySelector('#box-picker').hidden = !owners.length;
+  if (accountPath !== 'carebox/' + sharedBox.value) connectBox(sharedBox.value);
+}
+
+sharedBox.addEventListener('change', () => connectBox(sharedBox.value));
+document.querySelector('#copy-sharing-id').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(currentUser.uid);
+    sharingFeedback.textContent = 'Account ID copied.';
+  } catch {
+    sharingFeedback.textContent = 'Select and copy the account ID shown above.';
+  }
+});
+document.querySelector('#share-box').addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const member = form.elements.member.value.trim();
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(member) || member === currentUser.uid) {
+    sharingFeedback.textContent = 'Enter the other person’s account ID.';
+    return;
+  }
+  const grant = event.submitter?.value !== 'revoke';
+  const access = ref(db, 'boxAccess/' + member + '/' + currentUser.uid);
+  form.querySelectorAll('button').forEach(button => { button.disabled = true; });
+  try {
+    if (grant) await set(access, true);
+    else await remove(access);
+    sharingFeedback.textContent = grant ? 'CareBox access granted.' : 'CareBox access revoked.';
+  } catch {
+    sharingFeedback.textContent = 'Could not change access. Check that sharing is enabled in Firebase and try again.';
+  } finally {
+    form.querySelectorAll('button').forEach(button => { button.disabled = false; });
+  }
+});
 
 function eventText(event) {
   return new Date(event.at).toLocaleString() + ' · ' +
@@ -622,15 +750,24 @@ if (config.apiKey.startsWith('YOUR_')) {
   db = getDatabase(app);
   const submit = document.querySelector('#auth-submit');
   const mode = document.querySelector('#auth-mode');
+  const password = login.elements.password;
+  const togglePassword = document.querySelector('#toggle-password');
+  function setPasswordVisible(visible) {
+    password.type = visible ? 'text' : 'password';
+    togglePassword.textContent = visible ? 'Hide' : 'Show';
+    togglePassword.setAttribute('aria-label', visible ? 'Hide password' : 'Show password');
+  }
+  togglePassword.addEventListener('click', () => setPasswordVisible(password.type === 'password'));
   let signingUp = false;
   function setAuthMode(createAccount) {
     signingUp = createAccount;
-    const password = login.elements.password;
     password.value = '';
+    setPasswordVisible(false);
     password.autocomplete = signingUp ? 'new-password' : 'current-password';
     if (signingUp) password.minLength = 6;
     else password.removeAttribute('minlength');
     submit.textContent = signingUp ? 'Sign up' : 'Sign in';
+    document.querySelector('#auth-title').textContent = signingUp ? 'Create your account' : 'Sign in';
     mode.textContent = signingUp ? 'Back to sign in' : 'Create account';
     loginFeedback.textContent = '';
   }
@@ -669,23 +806,24 @@ if (config.apiKey.startsWith('YOUR_')) {
   });
   document.querySelector('#logout').addEventListener('click', () => signOut(auth));
   onAuthStateChanged(auth, user => {
-    subscriptions.forEach(stop => stop());
-    subscriptions = [];
-    cards.length = 0;
-    cardContainer.replaceChildren();
-    document.querySelector('#activity-list').replaceChildren();
-    snapshot = null;
-    latest.textContent = 'No events yet.';
-    renderOverview(null);
-    accountPath = user ? 'carebox/' + user.uid : null;
+    stopSharing?.();
+    stopSharing = undefined;
+    connectBox(null);
+    currentUser = user;
+    sharedBox.replaceChildren();
+    document.querySelector('#box-picker').hidden = true;
+    document.querySelector('#sharing-id').textContent = user?.uid ?? '';
+    document.querySelector('#share-box').reset();
+    sharingFeedback.textContent = '';
     document.querySelector('.shell').hidden = !user;
     document.querySelector('#login-panel').hidden = Boolean(user);
     if (user) {
-      for (let i = 0; i < 3; i++) addCompartment(i);
-      showSection();
-      subscriptions.push(onValue(ref(db, '.info/connected'), value => { connected = value.val(); refresh(); }));
-      subscriptions.push(onValue(ref(db, accountPath + '/state'), value => { snapshot = value.val(); refresh(); }));
-      subscriptions.push(onValue(query(ref(db, accountPath + '/events'), orderByChild('at'), limitToLast(30)), renderActivity));
+      connectBox(user.uid);
+      stopSharing = onValue(ref(db, 'boxAccess/' + user.uid), value => {
+        if (currentUser === user) listBoxes(user, value.val());
+      }, () => {
+        if (currentUser === user) listBoxes(user, null);
+      });
     }
   });
   setInterval(refresh, 1500);

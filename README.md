@@ -6,11 +6,11 @@ CareBox is a phone-friendly dashboard for the three-compartment ESP8266 reminder
 
 1. Open the [Firebase console](https://console.firebase.google.com/) and create a project. You can leave Google Analytics disabled.
 2. Create a **Realtime Database** in **locked mode**. In its **Rules** editor, paste the contents of `database.rules.json` and publish.
-3. Under **Authentication → Sign-in method**, enable **Email/Password**. In **Users**, add one demo account. Use the same Firebase account in the laptop bridge and the phone dashboard. Use a dedicated demo account.
+3. Under **Authentication → Sign-in method**, enable **Email/Password**. In **Users**, add the owner account. Use the owner account in the laptop bridge and sign in with it to grant access to another account.
 4. In **Project settings**, add a **Web app**. Copy its configuration object into `docs/firebase-config.js` in place of the placeholders. Include `databaseURL` from the Realtime Database page if the copied object omits it. For the API key and database URL, use values from that same Firebase project.
 5. In **Authentication → Settings → Authorized domains**, add your GitHub Pages hostname, such as `YOUR-USERNAME.github.io`, if Firebase asks for it.
 
-Never put your Firebase password or hotspot credentials in the repository. The Firebase Web config is intended for client-side use. The database rules limit access to each signed-in account's own data.
+Never put your Firebase password or hotspot credentials in the repository. The Firebase Web config is intended for client-side use. The database rules allow owners and accounts they explicitly approve to see and operate the same box.
 
 ## 2. Start the bridge on your laptop
 
@@ -25,6 +25,14 @@ Never put your Firebase password or hotspot credentials in the repository. The F
 1. Create a GitHub repository and upload the project files. Keep the `docs` folder structure. Leave `.env`, `node_modules` and your Arduino sketch with real credentials out of the repository.
 2. In **Settings → Pages**, choose **Deploy from a branch**, your main branch and **/docs**, then save.
 3. Open the published HTTPS address on your phone, sign in, and optionally add the page to your home screen. The phone can use the internet through Wi-Fi or mobile data while the bridge stays online.
+
+## Share a CareBox with a second account
+
+1. If upgrading an existing installation, publish the updated `database.rules.json` in **Firebase Console → Realtime Database → Rules**.
+2. Have the second person create a CareBox account and sign in. In **Overview → Share CareBox**, they can copy their account ID and send it to the owner.
+3. The owner signs in, pastes the second person's account ID into **Share CareBox**, and selects **Grant access**.
+4. On the second account, select **Shared CareBox** if the chooser is shown. Both accounts can change reminders, enable or disable compartments, sync the clock, and view the same activity log.
+5. To remove access, the owner enters the same account ID and selects **Revoke access**.
 
 ## Test for the rubric
 
