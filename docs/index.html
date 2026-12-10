@@ -393,7 +393,9 @@ function renderActivity(value) {
   const list = document.querySelector('#activity-list');
   list.replaceChildren();
   const rows = [];
-  value.forEach(child => rows.push(child.val()));
+  value.forEach(child => {
+    rows.push(child.val());
+  });
   latest.textContent = rows.length ? eventText(rows[rows.length - 1]) : 'No events yet.';
   if (!rows.length) {
     const empty = document.createElement('li');
