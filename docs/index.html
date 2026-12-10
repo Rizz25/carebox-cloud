@@ -13,7 +13,10 @@ body{margin:0;padding:clamp(12px,4vw,56px);padding-top:max(clamp(12px,4vw,56px),
 body:has(#login-panel:not([hidden])){display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;padding-bottom:max(clamp(12px,4vw,56px),env(safe-area-inset-bottom))}
 .shell{max-width:1120px;margin:auto;background:var(--paper);border:1px solid #d2c9ba;border-radius:28px;min-height:600px}
 .brand{display:flex;gap:9px;align-items:center;font-size:18px;font-weight:750;letter-spacing:-.04em;margin-bottom:13px}
-.mark{display:grid;place-items:center;width:30px;height:30px;border-radius:10px;background:#f3c6df;color:#28212b;font-size:22px;line-height:1}
+.mark{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:10px;background:#f3c6df;color:#28212b}
+.mark::before,.mark::after{content:"";grid-area:1/1;border-radius:1px;background:currentColor}
+.mark::before{width:13px;height:3px}
+.mark::after{width:3px;height:13px}
 nav{position:fixed;z-index:5;inset-inline:12px;bottom:calc(12px + env(safe-area-inset-bottom));width:auto;max-width:460px;margin-inline:auto;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;padding:7px;border:1px solid #504454;border-radius:24px;background:#242029;box-shadow:0 10px 35px #24202940}
 nav a{display:grid;justify-items:center;align-content:center;gap:3px;min-height:54px;padding:4px 1px;color:#eee4ed;text-decoration:none;border-radius:16px;font-size:.8rem;font-weight:650;white-space:nowrap}
 nav a:hover,nav a:focus-visible{background:#443546}
@@ -22,6 +25,8 @@ nav a[aria-current="page"]{color:#ffd9ed;background:#39303e}
 nav a[aria-current="page"] .nav-icon{color:#242029;background:#f3c6df;border-color:#f3c6df}
 main{min-width:0;padding:clamp(18px,4vw,52px);padding-bottom:calc(112px + env(safe-area-inset-bottom))}
 header{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:24px}
+header > div{min-width:0}
+#page-title{overflow-wrap:anywhere}
 h1,h2,h3,p{margin:0}
 h1{font-size:clamp(34px,5vw,55px);line-height:1.06;letter-spacing:-.065em}
 h2{font-size:24px;letter-spacing:-.04em}
@@ -136,12 +141,13 @@ button:disabled{opacity:.55;cursor:default}
 </style>
 <section class="panel" id="login-panel">
   <div class="login-banner">
-    <div class="brand"><span class="mark" aria-hidden="true">+</span> CareBox</div>
+    <div class="brand"><span class="mark" aria-hidden="true"></span> CareBox</div>
     <h1 id="auth-title">Sign in</h1>
     <p>Access your reminders and compartment activity.</p>
   </div>
   <div class="login-body">
     <form id="login">
+      <label id="signup-name" hidden>Display name<input name="displayName" autocomplete="name" maxlength="40" required disabled></label>
       <label>Email<input type="email" name="email" autocomplete="username" required></label>
       <label for="auth-password">Password</label>
       <div class="password-field">
@@ -167,7 +173,7 @@ button:disabled{opacity:.55;cursor:default}
 </nav>
 <main>
 <header>
-  <div><div class="brand"><span class="mark" aria-hidden="true">+</span> CareBox</div><h1 id="page-title">Reminder Dashboard</h1><p id="device" role="status">Connecting to the box…</p></div>
+  <div><div class="brand"><span class="mark" aria-hidden="true"></span> CareBox</div><h1 id="page-title">Reminder Dashboard</h1><p id="device" role="status">Connecting to the box…</p></div>
   <div class="actions"><button id="refresh-dashboard" class="secondary" type="button">Refresh</button><button id="sync" class="secondary" disabled>Sync device clock</button><button id="logout" class="secondary">Sign out</button></div>
 </header>
 <p id="clock-feedback" class="feedback" role="status"></p>
@@ -288,7 +294,7 @@ button:disabled{opacity:.55;cursor:default}
 <script type="module">
 import { config } from './firebase-config.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, updateProfile } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
 import { getDatabase, limitToLast, get, onValue, orderByChild, push, query, ref, remove, set, update } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-database.js';
 
 const device = document.querySelector('#device');
@@ -305,12 +311,13 @@ const summary = Object.fromEntries([...overview.querySelectorAll('[data-summary]
   .map(element => [element.dataset.summary, element]));
 const latest = document.querySelector('#overview-latest');
 const sectionLinks = [...document.querySelectorAll('nav a')];
+let overviewTitle = 'Reminder Dashboard';
 
 function showSection() {
   const current = sectionLinks.find(link => link.hash === location.hash) ?? sectionLinks[0];
   const isOverview = current.hash === '#overview';
   document.querySelector('#page-title').textContent =
-    isOverview ? 'Reminder Dashboard' : current.getAttribute('aria-label');
+    isOverview ? overviewTitle : current.getAttribute('aria-label');
   const isProfile = current.hash === '#profile';
   document.querySelector('#logout').hidden = !isOverview && !isProfile;
   document.querySelector('#refresh-dashboard').hidden = isProfile;
@@ -345,8 +352,12 @@ const profileFeedback = document.querySelector('#profile-feedback');
 const profilePhoto = document.querySelector('#profile-photo');
 
 function showProfile(name, photo) {
+  overviewTitle = name ? 'Hello, ' + name : 'Reminder Dashboard';
+  if (sectionLinks[0].getAttribute('aria-current') === 'page') {
+    document.querySelector('#page-title').textContent = overviewTitle;
+  }
   const label = name || currentUser?.email || 'Your account';
-  document.querySelector('#profile-name').textContent = name || 'Your account';
+  document.querySelector('#profile-name').textContent = name ? overviewTitle : 'Your account';
   document.querySelector('#profile-initial').textContent = Array.from(label)[0].toUpperCase();
   const hasPhoto = typeof photo === 'string' && photo.startsWith('data:image/jpeg;base64,');
   if (hasPhoto) profilePhoto.src = photo;
@@ -801,6 +812,8 @@ if (config.apiKey.startsWith('YOUR_')) {
   let signingUp = false;
   function setAuthMode(createAccount) {
     signingUp = createAccount;
+    document.querySelector('#signup-name').hidden = !signingUp;
+    login.elements.displayName.disabled = !signingUp;
     password.value = '';
     setPasswordVisible(false);
     password.autocomplete = signingUp ? 'new-password' : 'current-password';
@@ -817,12 +830,28 @@ if (config.apiKey.startsWith('YOUR_')) {
   });
   login.addEventListener('submit', async event => {
     event.preventDefault();
+    const name = login.elements.displayName.value.trim();
+    if (signingUp && !name) {
+      showMessageDialog('Enter your name', 'Add a display name to create your account.');
+      return;
+    }
     submit.disabled = true;
     mode.disabled = true;
     loginFeedback.textContent = signingUp ? 'Creating your account…' : 'Signing in…';
     try {
       const authenticate = signingUp ? createUserWithEmailAndPassword : signInWithEmailAndPassword;
-      await authenticate(auth, login.elements.email.value.trim(), login.elements.password.value);
+      const {user} = await authenticate(auth, login.elements.email.value.trim(), login.elements.password.value);
+      if (signingUp) {
+        try {
+          await updateProfile(user, {displayName:name});
+          if (currentUser === user) {
+            location.hash = '#overview';
+            loadProfile(user);
+          }
+        } catch {
+          showMessageDialog('Account created', 'You can add your display name under Profile.');
+        }
+      }
       login.reset();
       setAuthMode(false);
     } catch (error) {
