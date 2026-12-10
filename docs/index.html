@@ -22,6 +22,10 @@ nav a{display:grid;justify-items:center;align-content:center;gap:3px;min-height:
 nav a:hover,nav a:focus-visible{background:#443546}
 nav a[aria-current="page"]{color:#ffd9ed;background:#39303e}
 .nav-icon{display:grid;place-items:center;width:26px;height:26px;border:1px solid #8a7d8d;border-radius:50%;line-height:1;font-size:.85rem}
+.profile-icon{align-content:center;gap:1px}
+.profile-icon::before,.profile-icon::after{content:"";display:block;background:currentColor}
+.profile-icon::before{width:6px;height:6px;border-radius:50%}
+.profile-icon::after{width:12px;height:7px;border-radius:7px 7px 2px 2px}
 nav a[aria-current="page"] .nav-icon{color:#242029;background:#f3c6df;border-color:#f3c6df}
 main{min-width:0;padding:clamp(18px,4vw,52px);padding-bottom:calc(112px + env(safe-area-inset-bottom))}
 header{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:24px}
@@ -169,7 +173,7 @@ button:disabled{opacity:.55;cursor:default}
   <a href="#compartment-2" aria-label="Compartment 2"><span class="nav-icon" aria-hidden="true">2</span>Box 2</a>
   <a href="#compartment-3" aria-label="Compartment 3"><span class="nav-icon" aria-hidden="true">3</span>Box 3</a>
   <a href="#activity" aria-label="Activity log"><span class="nav-icon" aria-hidden="true">≡</span>Activity</a>
-  <a href="#profile" aria-label="Profile"><span class="nav-icon" aria-hidden="true">●</span>Profile</a>
+  <a href="#profile" aria-label="Profile"><span class="nav-icon profile-icon" aria-hidden="true"></span>Profile</a>
 </nav>
 <main>
 <header>
