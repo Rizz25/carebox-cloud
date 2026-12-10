@@ -349,6 +349,7 @@ const loginFeedback = document.querySelector('#login-feedback');
 let accountPath;
 let db;
 let connected = false;
+let serverTimeOffset = 0;
 let snapshot;
 let myTimers;
 let subscriptions = [];
@@ -445,7 +446,7 @@ async function request(path, fields) {
   const key = currentUser.uid + '_' + push(queue).key;
   const command = ref(db, accountPath + '/commands/' + key);
   const result = ref(db, accountPath + '/results/' + key);
-  await set(command, {path, actor:currentUser.uid, fields: Object.fromEntries(new URLSearchParams(fields)), at: Date.now()});
+  await set(command, {path, actor:currentUser.uid, fields: Object.fromEntries(new URLSearchParams(fields)), at: Date.now() + serverTimeOffset});
   const received = await new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       stop();
@@ -465,8 +466,12 @@ async function request(path, fields) {
   if (!received.ok) throw new Error(received.message);
 }
 
+function heartbeatAge() {
+  return Number.isFinite(snapshot?.seenAt) ? Math.max(0, Date.now() + serverTimeOffset - snapshot.seenAt) : Infinity;
+}
+
 function deviceOnline() {
-  return connected && snapshot?.online && Date.now() - snapshot.seenAt < 12000;
+  return connected && snapshot?.online && heartbeatAge() < 22000;
 }
 
 function deviceUnavailableMessage() {
@@ -496,6 +501,11 @@ function connectBox(owner) {
   subscriptions.push(onValue(ref(db, '.info/connected'), value => {
     if (accountPath !== path) return;
     connected = value.val();
+    refresh();
+  }));
+  subscriptions.push(onValue(ref(db, '.info/serverTimeOffset'), value => {
+    if (accountPath !== path) return;
+    serverTimeOffset = Number(value.val()) || 0;
     refresh();
   }));
   subscriptions.push(onValue(ref(db, path + '/state'), value => {
@@ -748,8 +758,9 @@ function refresh() {
       }
       return;
     }
-    device.textContent = status.clock ? 'Connected · Box time: ' + status.clock :
-      (status.rtc ? 'Clock needs setup. Tap Sync device clock.' : 'DS3231 clock is unavailable.');
+    device.textContent = heartbeatAge() >= 8000 ? 'Connection delayed. Retrying CareBox…' :
+      status.clock ? 'Connected · Box time: ' + status.clock :
+        (status.rtc ? 'Clock needs setup. Tap Sync device clock.' : 'DS3231 clock is unavailable.');
     sync.disabled = !status.rtc || !isBoxOwner();
     renderOverview(status.boxes, status.clock);
     const ready = status.ownedTimers === true && myTimers !== undefined;

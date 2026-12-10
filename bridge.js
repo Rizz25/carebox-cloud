@@ -22,11 +22,16 @@ const pending = ref(db, 'carebox/' + user.uid + '/pendingTimers');
 let previous;
 let queue = Promise.resolve();
 let activePlans;
+let pendingMayExist = true;
+let lastHealthyAt = Date.now();
+let offlinePublished = false;
+const OFFLINE_AFTER_MS = 20000;
 
 async function deviceRequest(path, fields) {
   const response = await fetch(new URL(path, device), {
     ...(fields ? { method: 'POST', body: new URLSearchParams(fields) } : {}),
-    signal: AbortSignal.timeout(3000),
+    headers: {Connection:'close'},
+    signal: AbortSignal.timeout(fields ? 4500 : 4000),
     redirect: 'error'
   });
   if (!response.ok) throw new Error('CareBox rejected the request (' + response.status + ').');
@@ -82,8 +87,12 @@ async function reconcileTimers(status) {
 }
 
 async function finishPending() {
+  if (!pendingMayExist) return;
   const operation = (await get(pending)).val();
-  if (!operation) return;
+  if (!operation) {
+    pendingMayExist = false;
+    return;
+  }
   const {box, key, plan} = operation;
   const before = (await get(child(plans, box))).val();
   const deviceBox = (await deviceStatus()).boxes[Number(box)];
@@ -96,6 +105,7 @@ async function finishPending() {
   writePlan(changes, box, before ?? {}, plan);
   eventUpdate(changes, {action: operation.action, box:Number(box) + 1});
   await update(root, changes);
+  pendingMayExist = false;
   if (activePlans) activePlans[box] = plan;
 }
 
@@ -126,6 +136,7 @@ async function applyCommand(key, command) {
       await initializeTimers(await deviceStatus());
       const before = (await get(child(plans, fields.box))).val();
       const plan = editTimers(before, fields, actor, user.uid);
+      pendingMayExist = true;
       await set(pending, {box:fields.box, key, plan, action:fields.times ? 'Reminder saved' : 'Reminder deleted'});
       staged = true;
       await finishPending();
@@ -163,11 +174,19 @@ while (true) {
     changes.state = { ...status, ownedTimers:true, online: true, seenAt: serverTimestamp() };
     for (const event of eventChanges(previous, status)) eventUpdate(changes, event);
     await update(root, changes);
+    lastHealthyAt = Date.now();
+    offlinePublished = false;
     previous = status;
   } catch (error) {
-    console.error('CareBox status:', error.message);
-    try { await update(root, { 'state/online': false }); }
-    catch (cloudError) { console.error('Firebase:', cloudError.message); }
+    console.error('CareBox status:', error.cause?.code ?? error.message);
+    if (!offlinePublished && Date.now() - lastHealthyAt >= OFFLINE_AFTER_MS) {
+      try {
+        await update(root, { 'state/online': false });
+        offlinePublished = true;
+      } catch (cloudError) {
+        console.error('Firebase:', cloudError.message);
+      }
+    }
   }
   await new Promise(resolve => setTimeout(resolve, 1500));
 }
