@@ -353,7 +353,7 @@ let snapshot;
 let myTimers;
 let subscriptions = [];
 let currentUser;
-let stopAssignment;
+let stopBoxSelection;
 const profileForm = document.querySelector('#profile-form');
 const profileFeedback = document.querySelector('#profile-feedback');
 const profilePhoto = document.querySelector('#profile-photo');
@@ -471,7 +471,7 @@ function deviceOnline() {
 
 function deviceUnavailableMessage() {
   if (connected && snapshot === null) {
-    return 'No CareBox is linked to this account. Ask the CareBox administrator to assign it.';
+    return 'No CareBox is configured for this account.';
   }
   return 'CareBox offline. Check the laptop bridge and box connection.';
 }
@@ -908,22 +908,40 @@ if (config.apiKey.startsWith('YOUR_')) {
   });
   document.querySelector('#logout').addEventListener('click', () => signOut(auth));
   onAuthStateChanged(auth, user => {
-    stopAssignment?.();
-    stopAssignment = undefined;
+    stopBoxSelection?.();
+    stopBoxSelection = undefined;
     connectBox(null);
     currentUser = user;
     loadProfile(user);
     document.querySelector('.shell').hidden = !user;
     document.querySelector('#login-panel').hidden = Boolean(user);
     if (user) {
-      connectBox(user.uid);
-      stopAssignment = onValue(ref(db, 'boxAssignments/' + user.uid), value => {
-        if (currentUser !== user) return;
-        const assigned = value.val();
-        const owner = typeof assigned === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(assigned)
-          ? assigned : user.uid;
+      device.textContent = 'Connecting to CareBox…';
+      let assigned;
+      let publicBox;
+      const selectBox = () => {
+        if (currentUser !== user || assigned === undefined || publicBox === undefined) return;
+        const owner = [assigned, publicBox].find(uid => typeof uid === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(uid)) ?? user.uid;
         if (accountPath !== 'carebox/' + owner) connectBox(owner);
+      };
+      const stopExplicit = onValue(ref(db, 'boxAssignments/' + user.uid), value => {
+        assigned = value.val();
+        selectBox();
+      }, () => {
+        assigned = null;
+        selectBox();
       });
+      const stopPublic = onValue(ref(db, 'publicCareBox'), value => {
+        publicBox = value.val();
+        selectBox();
+      }, () => {
+        publicBox = null;
+        selectBox();
+      });
+      stopBoxSelection = () => {
+        stopExplicit();
+        stopPublic();
+      };
     }
   });
   setInterval(refresh, 1500);

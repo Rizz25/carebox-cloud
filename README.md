@@ -33,9 +33,8 @@ Open **Profile** in the bottom navigation to view your sign-in email and save a 
 ## Personal reminder times on one CareBox
 
 1. Keep the laptop bridge signed in with the original account that controls the physical box. Publish the included `database.rules.json` under **Firebase Console → Realtime Database → Rules**.
-2. Have each person create their own account. In **Firebase Console → Authentication → Users**, find the original account's User UID and each new account's User UID.
-3. In **Realtime Database → Data**, add `boxAssignments` if needed. For each approved user, add a child whose key is that user's UID and whose **string value** is the original account's UID. Leave other entries intact when adding a user. Once assigned, the user can sign in normally and gets the box automatically.
-4. Install this version of `bridge.js`, `carebox-api.js`, and `timer-ownership.js` together in the configured laptop bridge folder, then restart its single bridge process. Keep the existing `.env` and `docs/firebase-config.js`. Publish this version of the dashboard after the bridge is updated. The multi-time ESP8266 sketch already on the box supports this change.
+2. Install this version of `bridge.js`, `carebox-api.js`, and `timer-ownership.js` together in the configured laptop bridge folder, then restart its single bridge process. Keep the existing `.env` and `docs/firebase-config.js`. Publish this version of the dashboard after the bridge is updated. The multi-time ESP8266 sketch already on the box supports this change.
+3. To let all signed-in accounts connect automatically, add `publicCareBox` in **Realtime Database → Data** as a string containing the bridge account's User UID. A signed-in account can see the shared schedules and activity and edit its own reminder times. An explicit `boxAssignments/<user UID>` entry takes precedence for that account.
 
 On its first run, the bridge assigns the schedules already on the box to the original account. In the dashboard, each account can edit or remove only its own times. The physical box uses up to five distinct times per compartment across all assigned accounts. If two accounts select the same time, it uses one slot and rings once. Deleting one account's copy leaves the other copy active.
 

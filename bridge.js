@@ -117,8 +117,11 @@ async function applyCommand(key, command) {
         throw new Error('Sign in again to edit your reminders.');
       }
       if (actor !== user.uid) {
-        const assignment = await get(ref(db, 'boxAssignments/' + actor));
-        if (assignment.val() !== user.uid) throw new Error('This account is not linked to this CareBox.');
+        const publicBox = (await get(ref(db, 'publicCareBox'))).val();
+        if (publicBox !== user.uid) {
+          const assignment = await get(ref(db, 'boxAssignments/' + actor));
+          if (assignment.val() !== user.uid) throw new Error('This account is not linked to this CareBox.');
+        }
       }
       await initializeTimers(await deviceStatus());
       const before = (await get(child(plans, fields.box))).val();
