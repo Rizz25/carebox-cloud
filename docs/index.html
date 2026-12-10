@@ -107,6 +107,10 @@ button:disabled{opacity:.55;cursor:default}
 .share-panel code{overflow-wrap:anywhere}
 .share-panel label,.share-panel select{display:block;margin-top:10px}
 .share-panel .actions{margin-top:10px}
+.profile-panel{margin-top:14px}
+.profile-panel summary{cursor:pointer;font-weight:650}
+.profile-panel p{margin:10px 0;overflow-wrap:anywhere}
+.profile-panel label{display:block;margin:10px 0}
 #activity{margin-top:0}
 #activity-list{padding-left:20px}
 #activity-list li{padding:5px}
@@ -201,6 +205,15 @@ button:disabled{opacity:.55;cursor:default}
     <div class="controls"><h3>Latest activity</h3><a href="#activity">View log</a></div>
     <p id="overview-latest">No events yet.</p>
   </div>
+  <details class="panel profile-panel">
+    <summary>Profile</summary>
+    <p id="profile-email"></p>
+    <form id="profile">
+      <label>Display name<input name="displayName" autocomplete="nickname" maxlength="40"></label>
+      <button class="secondary" type="submit">Save profile</button>
+    </form>
+    <p id="profile-feedback" class="feedback" role="status"></p>
+  </details>
   <details class="panel share-panel">
     <summary>Share CareBox</summary>
     <p>Your account ID</p>
@@ -285,7 +298,7 @@ button:disabled{opacity:.55;cursor:default}
 <script type="module">
 import { config } from './firebase-config.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, updateProfile } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
 import { getDatabase, limitToLast, get, onValue, orderByChild, push, query, ref, remove, set } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-database.js';
 
 const device = document.querySelector('#device');
@@ -335,6 +348,26 @@ let currentUser;
 let stopSharing;
 const sharingFeedback = document.querySelector('#sharing-feedback');
 const sharedBox = document.querySelector('#shared-box');
+const profileForm = document.querySelector('#profile');
+const profileFeedback = document.querySelector('#profile-feedback');
+
+profileForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  const user = currentUser;
+  if (!user) return;
+  const button = profileForm.querySelector('button');
+  const displayName = profileForm.elements.displayName.value.trim();
+  button.disabled = true;
+  profileFeedback.textContent = '';
+  try {
+    await updateProfile(user, {displayName:displayName || null});
+    if (currentUser === user) profileFeedback.textContent = 'Profile saved.';
+  } catch {
+    if (currentUser === user) profileFeedback.textContent = 'Could not save your profile. Try again.';
+  } finally {
+    if (currentUser === user) button.disabled = false;
+  }
+});
 
 async function request(path, fields) {
   if (!accountPath || !connected || !deviceOnline()) throw new Error('CareBox is offline.');
@@ -810,6 +843,10 @@ if (config.apiKey.startsWith('YOUR_')) {
     stopSharing = undefined;
     connectBox(null);
     currentUser = user;
+    document.querySelector('#profile-email').textContent = user?.email ?? '';
+    profileForm.elements.displayName.value = user?.displayName ?? '';
+    profileForm.querySelector('button').disabled = false;
+    profileFeedback.textContent = '';
     sharedBox.replaceChildren();
     document.querySelector('#box-picker').hidden = true;
     document.querySelector('#sharing-id').textContent = user?.uid ?? '';
