@@ -53,8 +53,6 @@ h3{font-size:19px;letter-spacing:-.025em}
 .fields{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:11px;margin-top:15px}
 .fields label{min-width:0;font-weight:650;font-size:.86rem}
 .fields .add-time{grid-column:1/-1;justify-self:start}
-.fields .time-note{display:none;grid-column:1/-1;margin:0;color:var(--muted);font-size:.85rem}
-.extra-time:not([hidden]) ~ .time-note{display:block}
 input:not([type=checkbox]){display:block;min-width:0;max-width:100%;width:100%;height:44px;margin-top:5px;padding:0 10px;border:1px solid #cfc3c8;border-radius:9px;background:white;color:var(--ink);font-family:inherit;font-size:16px;font-weight:inherit;line-height:normal}
 input[type=time]{appearance:none;-webkit-appearance:none;text-align:start}
 input[type=time]::-webkit-date-and-time-value{text-align:start;margin:0}
@@ -64,6 +62,11 @@ legend{font-weight:650;padding:0 4px;font-size:.86rem}
 .days{display:flex;flex-wrap:wrap;gap:5px 9px}
 .days label{display:inline-flex;align-items:center;gap:2px;font-size:.82rem;cursor:pointer}
 .actions{display:flex;flex-wrap:wrap;gap:7px}
+.reminder-dialog{width:min(360px,calc(100% - 32px));padding:22px;border:1px solid #d2c9ba;border-radius:20px;background:var(--paper);color:var(--ink);box-shadow:0 12px 40px #24202940}
+.reminder-dialog::backdrop{background:#24202988}
+.reminder-dialog h2{margin:0;font-size:1.15rem}
+.reminder-dialog p{margin:8px 0 16px}
+.reminder-dialog form{display:flex;justify-content:flex-end}
 button{padding:9px 14px;border:1px solid var(--ink);border-radius:999px;background:var(--ink);color:#fff;font:inherit;font-weight:650;cursor:pointer}
 button.secondary{background:transparent;color:var(--ink)}
 button:hover:not(:disabled){opacity:.8}
@@ -186,7 +189,6 @@ button:disabled{opacity:.55;cursor:default}
             <label class="extra-time" hidden>Reminder time 3<input name="time" type="time"></label>
             <label class="extra-time" hidden>Reminder time 4<input name="time" type="time"></label>
             <label class="extra-time" hidden>Reminder time 5<input name="time" type="time"></label>
-            <p class="time-note">Each reminder time must be different.</p>
             <button type="button" class="secondary add-time">Add more timer (optional)</button>
           </div>
           <fieldset><legend>Repeat on</legend><div class="days"></div></fieldset>
@@ -210,6 +212,11 @@ button:disabled{opacity:.55;cursor:default}
 </template>
 </main>
 </div>
+<dialog class="reminder-dialog" id="reminder-dialog" aria-labelledby="reminder-dialog-title" aria-describedby="reminder-dialog-message">
+  <h2 id="reminder-dialog-title"></h2>
+  <p id="reminder-dialog-message"></p>
+  <form method="dialog"><button autofocus>OK</button></form>
+</dialog>
 <script type="module">
 import { config } from './firebase-config.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
@@ -385,6 +392,13 @@ function renderActivity(value) {
   }
 }
 
+function showReminderDialog(title, message) {
+  const dialog = document.querySelector('#reminder-dialog');
+  dialog.querySelector('h2').textContent = title;
+  dialog.querySelector('p').textContent = message;
+  if (!dialog.open) dialog.showModal();
+}
+
 function fillForm(card, schedule) {
   card.form.elements.medicine.value = schedule.name;
   const times = scheduleTimes(schedule);
@@ -397,8 +411,9 @@ function fillForm(card, schedule) {
 async function save(card, remove) {
   const form = card.form;
   const times = [...form.querySelectorAll('input[name="time"]')].map(input => input.value).filter(Boolean);
+  card.feedback.textContent = '';
   if (!remove && new Set(times).size !== times.length) {
-    card.feedback.textContent = 'Enter each reminder time once.';
+    showReminderDialog('Duplicate reminder time', 'Each reminder time must be different.');
     return;
   }
   const days = card.days.reduce((mask, day, i) => mask | (day.checked ? 1 << i : 0), 0);
@@ -409,15 +424,19 @@ async function save(card, remove) {
       box:card.index, remove:remove ? '1' : '0', days,
       name:form.elements.medicine.value.trim(), times:times.join(',')
     });
-    card.feedback.textContent = remove ? 'Reminder deleted.' : 'Reminder saved.';
-    if (remove) fillForm(card, {name:'',times:[],days:0});
+    if (remove) {
+      card.feedback.textContent = 'Reminder deleted.';
+      fillForm(card, {name:'',times:[],days:0});
+    }
     card.dirty = false;
   } catch (error) {
     card.feedback.textContent = error.message;
+    return;
   } finally {
     card.saving = false;
     refresh();
   }
+  if (!remove) showReminderDialog('Reminder saved', 'CareBox saved your schedule.');
 }
 
 function addCompartment(index) {
